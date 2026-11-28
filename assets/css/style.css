@@ -408,6 +408,14 @@ strong { color: var(--text); font-weight: 700; }
 .cref-card strong { font-family: var(--font-display); font-size: 1.75rem; line-height: 1; font-weight: 600; letter-spacing: .04em; color: #fff; }
 
 .about-copy > p { color: var(--muted); font-size: 1.06rem; max-width: 40rem; }
+.about-copy > .about-lead { color: var(--text); font-size: clamp(1.12rem, 1.6vw, 1.24rem); font-weight: 500; line-height: 1.6; }
+.section-title--long { font-size: clamp(2.5rem, 5.2vw, 3.9rem); }
+
+/* Texto longo ao lado: a foto acompanha a leitura no computador */
+@media (min-width: 861px) {
+  .about-grid { align-items: start; }
+  .about-media { position: sticky; top: calc(var(--header-h) + 2.5rem); }
+}
 
 .edu { margin-top: 1.8rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
 .edu-label {
@@ -466,6 +474,17 @@ strong { color: var(--text); font-weight: 700; }
 .mission p { font-size: clamp(1.08rem, 1.8vw, 1.25rem); font-weight: 500; line-height: 1.6; color: var(--text); }
 .mission footer { font-family: var(--font-display); font-size: 1.4rem; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); }
 .mission footer::before { content: "— "; }
+.mission-sep { color: var(--dim); margin: 0 .2em; }
+.mission .nowrap { white-space: nowrap; }
+
+.motto {
+  margin-top: 2.2rem; padding-top: 1.6rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-display); font-weight: 600;
+  font-size: clamp(1.55rem, 2.6vw, 2.1rem); line-height: 1.05;
+  letter-spacing: .03em; text-transform: uppercase;
+  background: var(--grad-chrome); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 @media (max-width: 860px) {
   .trajectory-grid { grid-template-columns: 1fr; }
