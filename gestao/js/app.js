@@ -726,6 +726,7 @@ function abrirSheet({ titulo, corpo, rodape = "", aoEnviar, aoAbrir, aoFechar })
     try {
       const resultado = await aoEnviar(new FormData(form), form, botao);
       if (resultado !== false) fecharSheet();
+      else if (botao) botao.disabled = false; // campo com erro: libera o botão para tentar de novo
     } catch (e) {
       // Erros de gravação já são avisados pelo store; mantém o formulário aberto.
       if (botao) botao.disabled = false;
@@ -1203,12 +1204,11 @@ function abrirImportacao(analise) {
       ${listaPulados}`,
     rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button>
       <button type="submit" class="btn">${ic("check")}<span>Importar ${plural(clientes.length, "cliente", "clientes")}</span></button>`,
-    aoEnviar() {
-      S.importar(analise).then((ok) => {
-        if (!ok) return;
-        location.hash = "#/clientes";
-        toast(`${plural(clientes.length, "cliente importado", "clientes importados")}`);
-      });
+    async aoEnviar() {
+      // Espera gravar de verdade; se der erro, o aviso já aparece e a janela continua aberta.
+      if (!(await S.importar(analise))) return false;
+      location.hash = "#/clientes";
+      toast(plural(clientes.length, "cliente importado", "clientes importados"));
     },
   });
 }
