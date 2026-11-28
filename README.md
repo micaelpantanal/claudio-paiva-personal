@@ -59,13 +59,16 @@ Instale o Firebase CLI uma vez:
 
 ```powershell
 npm.cmd install -g firebase-tools
-firebase login
+firebase.cmd login
 ```
+
+No PowerShell, use sempre `firebase.cmd` (e `npm.cmd`): o Windows bloqueia o `firebase` puro com o erro
+“a execução de scripts foi desabilitada neste sistema”.
 
 Para publicar uma alteração (na pasta do projeto):
 
 ```powershell
-firebase deploy --only hosting
+firebase.cmd deploy --only hosting
 ```
 
 O que vai para o ar e o cache de cada tipo de arquivo estão em `firebase.json`.
@@ -104,13 +107,13 @@ Bom para mostrar o sistema sem mexer nos dados de verdade.
 Para liberar ou tirar alguém, edite a lista em `firestore.rules` e publique as regras:
 
 ```powershell
-firebase deploy --only firestore:rules
+firebase.cmd deploy --only firestore:rules
 ```
 
 Para publicar o site e o sistema juntos com as regras:
 
 ```powershell
-firebase deploy --only "firestore:rules,hosting"
+firebase.cmd deploy --only "firestore:rules,hosting"
 ```
 
 No primeiro acesso, o sistema cria sozinho os 3 planos (Presencial, Silver Starter R$ 140 e Gold Premium R$ 300).

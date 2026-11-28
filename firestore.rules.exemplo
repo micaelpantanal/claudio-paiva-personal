@@ -5,7 +5,7 @@ rules_version = '2';
 // para os e-mails não ficarem públicos no GitHub.
 //
 // Para criar: copie este arquivo como firestore.rules, troque os e-mails e publique:
-//   firebase deploy --only firestore:rules
+//   firebase.cmd deploy --only firestore:rules
 
 service cloud.firestore {
   match /databases/{database}/documents {
