@@ -15,3 +15,10 @@ firebase-debug.log
 
 # Regras do Firestore com os e-mails autorizados (o repositório é público; o modelo é firestore.rules.exemplo)
 firestore.rules
+
+# Dados de alunos: backups, arquivos de importação e planilhas nunca entram no Git
+gestao-claudio-paiva-*.json
+importar-*.json
+*.xls
+*.xlsx
+*.csv

@@ -713,6 +713,16 @@ details.mais summary::before { content: "+ "; }
 details.mais[open] summary::before { content: "− "; }
 details.mais .form { margin-top: 14px; }
 
+/* Importar clientes: resumo e lista para conferir */
+.import-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.import-resumo div { display: grid; gap: 2px; align-content: start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.import-resumo strong { font-family: var(--font-display); font-size: 2rem; font-weight: 600; line-height: 0.9; padding-top: 4px; color: var(--ice); }
+.import-resumo span { color: var(--muted); font-size: 0.8rem; font-weight: 600; line-height: 1.35; }
+.import-lista { border-block: 1px solid var(--line); }
+.import-lista .row { padding-block: 10px; }
+.import-lista + details.mais { border-top: 0; padding-top: 0; }
+.import-pulados { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 0.86rem; color: var(--muted); }
+
 .variaveis { display: flex; flex-wrap: wrap; gap: 6px; }
 .variaveis code { padding: 2px 8px; border-radius: 6px; background: var(--surface-3); color: var(--ice); font-size: 0.78rem; }
 .previa {

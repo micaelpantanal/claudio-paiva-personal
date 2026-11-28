@@ -63,6 +63,9 @@ Depois de mudar JS ou CSS, recarregue sem cache.
 - Quem protege os dados são as regras do Firestore. As chaves de `firebase-config.js` são públicas mesmo.
 - Os dados dos alunos incluem informações de saúde (dados sensíveis pela LGPD): não registre em log, não exporte e não envie para serviços externos.
 - Dados de exemplo usam só nomes e telefones fictícios (`(21) 90000-00xx`).
+- Backups (`gestao-claudio-paiva-*.json`), arquivos de importação (`importar-*.json`) e planilhas (`.xls`, `.xlsx`, `.csv`) têm dados de alunos:
+  ficam fora do Git (`.gitignore`) e fora do site (`hosting.ignore`). Nunca coloque nomes de alunos em arquivos versionados.
+- Para cadastrar alunos em lote: gere um `.json` no formato do backup e o Claudio importa em Ajustes → Importar clientes.
 
 ## Publicar
 

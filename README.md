@@ -85,7 +85,8 @@ Não tem link no site, não aparece no Google e só entra a conta Google autoriz
 - **Clientes:** cadastro com plano, valor combinado, dia do vencimento, objetivo, origem e observações de saúde; pausar, cancelar e reativar
 - **Cobranças:** a mensalidade de cada cliente ativo é criada sozinha todo mês. "Recebi" registra o pagamento (Pix, dinheiro ou cartão) e "Cobrar" abre o WhatsApp do aluno com a mensagem pronta
 - **Planos:** preço e quantos alunos e quanto rende cada plano. Mudar o preço não altera o valor de quem já é aluno
-- **Ajustes:** chave Pix, textos das mensagens de cobrança e backup dos dados
+- **Ajustes:** chave Pix, textos das mensagens de cobrança, backup dos dados e importação de clientes
+- **Importar clientes:** traz clientes e mensalidades de um arquivo `.json` (backup ou arquivo de importação). Mostra a lista para conferir antes de gravar e só acrescenta quem ainda não está no sistema (pelo código ou pelo nome): nada é apagado nem alterado
 - Instala no celular como app (Chrome: *Instalar app* · iPhone/Safari: *Adicionar à Tela de Início*)
 
 **Modo demonstração:** `/gestao/?demo` abre com dados de exemplo (nomes fictícios), salvos só no navegador.
