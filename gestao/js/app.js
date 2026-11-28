@@ -284,7 +284,11 @@ const TELAS = {
             </div>
           </div>
           <div class="perfil-acoes">
-            ${linkConversa ? `<a class="btn btn-ghost" href="${esc(linkConversa)}" target="_blank" rel="noopener">${ic("wa")}<span>Conversar</span></a>` : ""}
+            ${
+              linkConversa
+                ? `<a class="btn btn-ghost" href="${esc(linkConversa)}" target="_blank" rel="noopener">${ic("wa")}<span>Conversar</span></a>`
+                : `<button type="button" class="btn btn-ghost" data-act="editar-cliente" data-id="${esc(c.id)}">${ic("wa")}<span>Adicionar WhatsApp</span></button>`
+            }
             ${linkCobrar ? `<a class="btn btn-wa" href="${esc(linkCobrar)}" target="_blank" rel="noopener">${ic("wa")}<span>Cobrar</span></a>` : ""}
             ${proxima ? `<button type="button" class="btn btn-ok" data-act="pagar" data-id="${esc(proxima.id)}">${ic("check")}<span>Recebi ${U.nomeMes(proxima.competencia).slice(0, 3)}</span></button>` : ""}
           </div>
@@ -294,7 +298,7 @@ const TELAS = {
           <dl class="dados">
             <div><dt>WhatsApp</dt><dd>${esc(U.telefoneBR(c.whatsapp)) || "—"}</dd></div>
             <div><dt>Vencimento</dt><dd>Todo dia ${esc(c.diaVencimento)}</dd></div>
-            <div><dt>Aluno desde</dt><dd>${U.dataBR(c.inicio)}<small>${esc(U.tempoDesde(c.inicio))}</small></dd></div>
+            <div><dt>Aluno desde</dt><dd>${c.inicio ? `${U.dataBR(c.inicio)}<small>${esc(U.tempoDesde(c.inicio))}</small>` : "—"}</dd></div>
             <div><dt>Total já pago</dt><dd>${U.brl(totalPago)}<small>${plural(hist.filter((m) => m.status === "paga").length, "mensalidade", "mensalidades")}</small></dd></div>
             ${c.nascimento ? `<div><dt>Nascimento</dt><dd>${U.dataBR(c.nascimento)}${idade != null ? `<small>${idade} anos</small>` : ""}</dd></div>` : ""}
             ${c.objetivo ? `<div><dt>Objetivo</dt><dd>${esc(c.objetivo)}</dd></div>` : ""}
@@ -449,6 +453,12 @@ const TELAS = {
           <h2>Cópia de segurança</h2>
           <p class="hint">Baixa um arquivo com todos os clientes, planos e mensalidades. Bom guardar um por mês.</p>
           <div><button type="button" class="btn btn-ghost" data-act="backup">${ic("download")} Baixar backup</button></div>
+        </section>
+
+        <section class="card form">
+          <h2>Importar clientes</h2>
+          <p class="hint">Traz clientes e mensalidades de um arquivo .json (um backup ou um arquivo de importação). Antes de gravar, o sistema mostra a lista para você conferir. Só entra quem ainda não está no sistema: nada é apagado nem alterado.</p>
+          <div><button type="button" class="btn btn-ghost" data-act="importar">${ic("upload")} Escolher arquivo</button></div>
         </section>
 
         <section class="card form">
@@ -760,7 +770,7 @@ function abrirFormCliente(c) {
       </div>
       <div class="field-row">
         <div class="field"><label for="f-dia">Dia do vencimento</label><input id="f-dia" name="diaVencimento" type="number" inputmode="numeric" min="1" max="31" required value="${esc(v.diaVencimento)}"></div>
-        <div class="field"><label for="f-inicio">Início</label><input id="f-inicio" name="inicio" type="date" required value="${esc(v.inicio)}"></div>
+        <div class="field"><label for="f-inicio">Início</label><input id="f-inicio" name="inicio" type="date" value="${esc(v.inicio)}"></div>
       </div>
       <div class="field">
         <label for="f-cobrar">Primeira mensalidade no sistema</label>
@@ -821,7 +831,7 @@ function abrirFormCliente(c) {
         planoId: fd.get("planoId"),
         valor: valorCentavos,
         diaVencimento: dia,
-        inicio: fd.get("inicio"),
+        inicio: fd.get("inicio") || null,
         cobrarDesde: fd.get("cobrarDesde") || U.mesAtual(),
         nascimento: fd.get("nascimento") || null,
         objetivo: String(fd.get("objetivo") || "").trim(),
@@ -1055,6 +1065,105 @@ function baixarBackup() {
   toast("Backup baixado");
 }
 
+/* ---------- Importar clientes de um arquivo .json ---------- */
+let campoArquivo = null;
+
+function escolherArquivoImportacao() {
+  if (!campoArquivo) {
+    campoArquivo = document.createElement("input");
+    campoArquivo.type = "file";
+    campoArquivo.accept = ".json,application/json";
+    campoArquivo.hidden = true;
+    campoArquivo.addEventListener("change", () => {
+      const arquivo = campoArquivo.files?.[0];
+      campoArquivo.value = ""; // permite escolher o mesmo arquivo de novo
+      if (arquivo) lerImportacao(arquivo);
+    });
+    document.body.append(campoArquivo);
+  }
+  campoArquivo.click();
+}
+
+async function lerImportacao(arquivo) {
+  let analise;
+  try {
+    analise = S.analisarImportacao(JSON.parse(await arquivo.text()));
+  } catch (e) {
+    toast(e?.aviso ? e.message : "Não deu para ler este arquivo. Escolha um arquivo .json baixado do sistema.", { erro: true });
+    return;
+  }
+  abrirImportacao(analise);
+}
+
+function abrirImportacao(analise) {
+  const { clientes, mensalidades, pulados, ignoradas } = analise;
+  const ordenados = [...clientes].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const semWhats = clientes.filter((c) => !U.numeroWhats(c.whatsapp)).length;
+  const qtd = (status) => mensalidades.filter((m) => m.status === status).length;
+  const partes = [
+    [qtd("paga"), "paga", "pagas"],
+    [qtd("aberta"), "em aberto", "em aberto"],
+    [qtd("cancelada"), "cancelada", "canceladas"],
+  ].filter(([n]) => n);
+  const detalhe = partes.length ? ` (${partes.map(([n, um, varios]) => plural(n, um, varios)).join(", ")})` : "";
+
+  const linha = (c) => {
+    const p = S.plano(c.planoId);
+    const meses = mensalidades.filter((m) => m.clienteId === c.id);
+    const nota = meses.length
+      ? meses
+          .sort((a, b) => a.competencia.localeCompare(b.competencia))
+          .map((m) => `${U.mesCurto(m.competencia)} ${m.status === "paga" ? "paga" : m.status === "cancelada" ? "cancelada" : "em aberto"}`)
+          .join(", ")
+      : "";
+    return `<div class="row">
+      ${avatar(c, p)}
+      <span class="row-main">
+        <span class="row-title">${esc(c.nome)}</span>
+        <span class="row-sub">${esc(p?.nome || "")} · ${U.brl(c.valor)} · dia ${esc(c.diaVencimento)}${c.status !== "ativo" ? ` · ${esc(STATUS_CLIENTE[c.status]?.[0] || c.status)}` : ""}${nota ? `<br>${esc(nota)}` : ""}</span>
+      </span>
+    </div>`;
+  };
+  const listaPulados = pulados.length
+    ? `<details class="mais" ${clientes.length ? "" : "open"}>
+        <summary>${plural(pulados.length, "cliente não entra", "clientes não entram")}</summary>
+        <ul class="import-pulados">${pulados.map((x) => `<li><strong>${esc(x.nome)}</strong>: ${esc(x.motivo)}</li>`).join("")}</ul>
+      </details>`
+    : "";
+
+  if (!clientes.length) {
+    abrirSheet({
+      titulo: "Nada para importar",
+      corpo: `<p>Nenhum cliente novo neste arquivo.</p>${listaPulados}`,
+      rodape: `<button type="submit" class="btn">Entendi</button>`,
+    });
+    return;
+  }
+
+  abrirSheet({
+    titulo: "Importar clientes",
+    corpo: `
+      <p>Confira antes de importar. Nada do que já está no sistema é apagado ou alterado.</p>
+      <div class="import-resumo">
+        <div><strong>${clientes.length}</strong><span>${clientes.length === 1 ? "cliente novo" : "clientes novos"}</span></div>
+        <div><strong>${mensalidades.length}</strong><span>${mensalidades.length === 1 ? "mensalidade" : "mensalidades"}${esc(detalhe)}</span></div>
+      </div>
+      ${semWhats ? `<p class="hint">${plural(semWhats, "cliente está", "clientes estão")} sem WhatsApp. Depois de importar, complete na ficha de cada um para poder cobrar pelo WhatsApp.</p>` : ""}
+      ${ignoradas ? `<p class="hint">${plural(ignoradas, "mensalidade do arquivo não entra", "mensalidades do arquivo não entram")} (já existe ou está com dados incompletos).</p>` : ""}
+      <div class="rows import-lista">${ordenados.map(linha).join("")}</div>
+      ${listaPulados}`,
+    rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button>
+      <button type="submit" class="btn">${ic("check")}<span>Importar ${plural(clientes.length, "cliente", "clientes")}</span></button>`,
+    aoEnviar() {
+      S.importar(analise).then((ok) => {
+        if (!ok) return;
+        location.hash = "#/clientes";
+        toast(`${plural(clientes.length, "cliente importado", "clientes importados")}`);
+      });
+    },
+  });
+}
+
 /* =========================================================
    Ações (cliques em elementos com data-act)
    ========================================================= */
@@ -1136,6 +1245,7 @@ const ACOES = {
     toast("Plano excluído");
   },
   backup: () => baixarBackup(),
+  importar: () => escolherArquivoImportacao(),
   entrar: async () => {
     const erro = $("#login-erro");
     if (erro) erro.textContent = "";

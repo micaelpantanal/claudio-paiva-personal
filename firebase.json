@@ -12,7 +12,12 @@
       "AGENTS.md",
       "CLAUDE.md",
       "firebase-debug.log",
-      "assets/img/originais/**"
+      "assets/img/originais/**",
+      "**/gestao-claudio-paiva-*.json",
+      "**/importar-*.json",
+      "**/*.xls",
+      "**/*.xlsx",
+      "**/*.csv"
     ],
     "cleanUrls": true,
     "headers": [

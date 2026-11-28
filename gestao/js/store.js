@@ -157,6 +157,14 @@ export function iniciarDemo() {
       salvarLocal();
       publicar();
     },
+    gravarVarios(itens) {
+      for (const { col, id, dados } of itens) {
+        db[col] ??= {};
+        db[col][id] = { ...dados };
+      }
+      salvarLocal();
+      publicar();
+    },
   };
 
   salvarLocal();
@@ -212,6 +220,14 @@ export async function iniciarFirebase(aoMudarLogin) {
         tx.set(ref, dados);
         return true;
       }),
+    // Grava vários documentos de uma vez (lotes de até 400): ou entra o lote inteiro, ou nada.
+    async gravarVarios(itens) {
+      for (let i = 0; i < itens.length; i += 400) {
+        const lote = fs.writeBatch(db);
+        for (const { col, id, dados } of itens.slice(i, i + 400)) lote.set(fs.doc(db, col, id), dados);
+        await lote.commit();
+      }
+    },
     async entrar() {
       try {
         await authSdk.signInWithPopup(auth, provedor);
@@ -543,6 +559,87 @@ export function backup() {
     clientes: lista("clientes"),
     mensalidades: lista("mensalidades"),
   };
+}
+
+/* =========================================================
+   Importação: arquivo .json no formato do backup (clientes e mensalidades).
+   Só acrescenta: o que já está no sistema não é apagado nem alterado.
+   ========================================================= */
+const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_MES = /^\d{4}-\d{2}$/;
+const STATUS_CLIENTE = ["ativo", "pausado", "cancelado"];
+const STATUS_MENSALIDADE = ["aberta", "paga", "cancelada"];
+const ehCentavos = (v) => Number.isInteger(v) && v >= 0;
+const idValido = (id) => typeof id === "string" && id.length > 0 && id.length <= 100 && !id.includes("/");
+const avisoImportacao = (texto) => Object.assign(new Error(texto), { aviso: true });
+
+function problemaCliente(id, c) {
+  if (!idValido(id)) return "sem código válido";
+  if (!String(c.nome ?? "").trim()) return "sem nome";
+  if (!state.planos.has(c.planoId)) return `o plano “${c.planoId ?? ""}” não existe no sistema`;
+  if (!ehCentavos(c.valor)) return "valor da mensalidade inválido";
+  if (!Number.isInteger(c.diaVencimento) || c.diaVencimento < 1 || c.diaVencimento > 31) return "dia do vencimento inválido";
+  if (!STATUS_CLIENTE.includes(c.status)) return "situação inválida";
+  if (c.cobrarDesde != null && !RE_MES.test(c.cobrarDesde)) return "mês da primeira mensalidade inválido";
+  if (c.inicio != null && !RE_DATA.test(c.inicio)) return "data de início inválida";
+  return "";
+}
+
+function mensalidadeValida(m) {
+  return (
+    idValido(m.id) &&
+    m.id === `${m.clienteId}_${m.competencia}` &&
+    RE_MES.test(m.competencia) &&
+    RE_DATA.test(m.vencimento) &&
+    ehCentavos(m.valor) &&
+    STATUS_MENSALIDADE.includes(m.status) &&
+    (m.status !== "paga" || (RE_DATA.test(m.pagoEm) && (m.valorPago == null || ehCentavos(m.valorPago)) && (m.forma == null || m.forma in FORMAS)))
+  );
+}
+
+/** Confere o arquivo e separa o que é novo do que já está no sistema. Não grava nada. */
+export function analisarImportacao(dados) {
+  if (!sincronizado) throw avisoImportacao("Os dados ainda estão carregando. Tente de novo em alguns segundos.");
+  if (!dados || typeof dados !== "object" || !Array.isArray(dados.clientes)) {
+    throw avisoImportacao("Este arquivo não é um backup nem uma importação da gestão.");
+  }
+  const nomesNoSistema = new Set([...state.clientes.values()].map((c) => U.normalizar(c.nome)));
+  const clientes = [];
+  const pulados = []; // { nome, motivo }
+  for (const bruto of dados.clientes) {
+    const { id, ...campos } = bruto && typeof bruto === "object" ? bruto : {};
+    const nome = String(campos.nome ?? "").trim().replace(/\s+/g, " ");
+    const problema = problemaCliente(id, campos);
+    if (problema) pulados.push({ nome: nome || "(sem nome)", motivo: problema });
+    else if (state.clientes.has(id)) pulados.push({ nome, motivo: "já está no sistema" });
+    else if (clientes.some((c) => c.id === id)) pulados.push({ nome, motivo: "aparece duas vezes no arquivo" });
+    else if (nomesNoSistema.has(U.normalizar(nome))) pulados.push({ nome, motivo: "já existe um cliente com este nome" });
+    else {
+      nomesNoSistema.add(U.normalizar(nome));
+      clientes.push({ ...campos, id, nome, whatsapp: U.soDigitos(campos.whatsapp), inicio: campos.inicio || null, cobrarDesde: campos.cobrarDesde || null });
+    }
+  }
+  const idsNovos = new Set(clientes.map((c) => c.id));
+  const doArquivo = (Array.isArray(dados.mensalidades) ? dados.mensalidades : []).filter((m) => m && idsNovos.has(m.clienteId));
+  const mensalidades = doArquivo.filter((m) => mensalidadeValida(m) && !state.mensalidades.has(m.id));
+  return { clientes, mensalidades, pulados, ignoradas: doArquivo.length - mensalidades.length };
+}
+
+/** Grava o que `analisarImportacao` separou e cria as mensalidades que faltarem até o mês atual. */
+export async function importar({ clientes, mensalidades }) {
+  const quando = agora();
+  const itens = [
+    ...mensalidades.map(({ id, ...m }) => ({ col: "mensalidades", id, dados: limpar(m) })),
+    ...clientes.map(({ id, ...c }) => ({ col: "clientes", id, dados: limpar({ ...c, importadoEm: quando }) })),
+  ];
+  try {
+    await backend.gravarVarios(itens);
+  } catch (e) {
+    aoErroGravar(e);
+    return false;
+  }
+  await Promise.all(clientes.map((c) => gerarMensalidades(c)));
+  return true;
 }
 
 /* =========================================================
