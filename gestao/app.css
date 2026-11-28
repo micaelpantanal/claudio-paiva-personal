@@ -462,6 +462,76 @@ button { font: inherit; color: inherit; }
 .plano-linha .barra { height: 5px; margin-top: 6px; }
 .plano-linha .valor { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ---------- Gráfico de receita ---------- */
+.graf {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+}
+.graf-col {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.graf-val {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graf-atual .graf-val { color: var(--text); }
+.graf-trilho {
+  position: relative;
+  height: clamp(100px, 22vw, 180px);
+  display: flex;
+  align-items: flex-end;
+}
+.graf-bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 5px 5px 0 0;
+  background: var(--grad-brand);
+  transition: height 0.5s var(--ease);
+}
+.graf-col:not(.graf-atual) .graf-bar { opacity: 0.5; }
+.graf-atual .graf-bar { box-shadow: 0 0 20px rgba(59, 180, 255, 0.25); }
+.graf-meta {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 0;
+  border-top: 2px dashed var(--line-strong);
+  pointer-events: none;
+}
+.graf-mes {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--dim);
+  line-height: 1;
+  padding-top: 2px;
+}
+.graf-atual .graf-mes { color: var(--blue); }
+.graf-leg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.graf-leg .dot { width: 6px; height: 6px; }
+.graf-leg .dot + .dot { margin-left: 6px; }
+
 /* ---------- Listas ---------- */
 .rows { margin-inline: -16px; }
 .rows > * + * { border-top: 1px solid var(--line); }

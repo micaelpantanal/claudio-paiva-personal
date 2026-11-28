@@ -52,6 +52,42 @@ function navMes() {
   </div>`;
 }
 
+/** Valor em reais abreviado para caber no gráfico: 140 → "140", 4200 → "4,2k". */
+const brlCompacto = (centavos) => {
+  const reais = Math.round((Number(centavos) || 0) / 100);
+  if (reais >= 1000) {
+    const k = reais / 1000;
+    return k === Math.floor(k) ? `${k}k` : `${k.toFixed(1).replace(".", ",")}k`;
+  }
+  return String(reais);
+};
+
+/** Gráfico de barras: recebido × previsto dos últimos 6 meses. */
+function graficoReceita() {
+  const dados = S.historicoMensal(ui.mes, 6);
+  const max = Math.max(...dados.map((d) => Math.max(d.recebido, d.previsto)), 1);
+  const cols = dados
+    .map((d) => {
+      const pRec = Math.round((d.recebido / max) * 100);
+      const pPrev = d.previsto ? Math.round((d.previsto / max) * 100) : 0;
+      return `<div class="graf-col${d.mes === ui.mes ? " graf-atual" : ""}">
+        <span class="graf-val" title="${U.brl(d.recebido)}">${brlCompacto(d.recebido)}</span>
+        <div class="graf-trilho">
+          <div class="graf-bar" style="height:${pRec}%"></div>
+          ${pPrev ? `<div class="graf-meta" style="bottom:${pPrev}%" title="Previsto: ${U.brl(d.previsto)}"></div>` : ""}
+        </div>
+        <span class="graf-mes">${U.nomeMes(d.mes).slice(0, 3)}</span>
+      </div>`;
+    })
+    .join("");
+
+  return `<section class="card">
+    <header class="card-head"><h2 class="card-title">Receita mensal</h2>
+    <div class="graf-leg"><i class="dot" style="background:var(--blue)"></i>Recebido <i class="dot" style="background:var(--line-strong)"></i>Previsto</div></header>
+    <div class="graf">${cols}</div>
+  </section>`;
+}
+
 /** Uma linha de cobrança: toca para ver detalhes; botões de cobrar e dar baixa quando está em aberto. */
 function linhaCobranca(m, { titulo = "cliente", mostrarMes = false } = {}) {
   const c = S.cliente(m.clienteId);
@@ -176,6 +212,7 @@ const TELAS = {
           ${tile(`Novos em ${esc(mesCurto)}`, S.novosNoMes(ym).length, "userplus")}
           ${tile(`Saídas em ${esc(mesCurto)}`, S.saidasNoMes(ym).length, "logout")}
         </section>
+        ${graficoReceita()}
         <div class="grid-2">
           <section class="card">
             <header class="card-head"><h2 class="card-title">Atrasados</h2><span class="contador ${atrasadas.length ? "bad" : ""}">${atrasadas.length}</span></header>
@@ -505,18 +542,23 @@ const TELAS = {
           form.dataset.sujo = "1";
           previa();
         });
-        form.addEventListener("submit", (e) => {
+        form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const fd = new FormData(form);
-          S.salvarConfig({
+          const botao = e.submitter;
+          if (botao) botao.disabled = true;
+          await S.salvarConfig({
             assinatura: String(fd.get("assinatura")).trim(),
             chavePix: String(fd.get("chavePix")).trim(),
             msgLembrete: String(fd.get("msgLembrete")).trim() || S.CONFIG_PADRAO.msgLembrete,
             msgAtraso: String(fd.get("msgAtraso")).trim() || S.CONFIG_PADRAO.msgAtraso,
+          }).then(() => {
+            delete form.dataset.sujo;
+            toast("Ajustes salvos");
+            render();
+          }).catch(() => {
+            if (botao) botao.disabled = false;
           });
-          delete form.dataset.sujo;
-          toast("Ajustes salvos");
-          render();
         });
       },
     };
@@ -676,11 +718,18 @@ function abrirSheet({ titulo, corpo, rodape = "", aoEnviar, aoAbrir, aoFechar })
       ${rodape ? `<footer class="sheet-foot">${rodape}</footer>` : ""}
     </form>`;
   const form = $("form", dlg);
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!aoEnviar) return fecharSheet();
-    const resultado = aoEnviar(new FormData(form), form, e.submitter);
-    if (resultado !== false) fecharSheet();
+    const botao = e.submitter;
+    if (botao) botao.disabled = true;
+    try {
+      const resultado = await aoEnviar(new FormData(form), form, botao);
+      if (resultado !== false) fecharSheet();
+    } catch (e) {
+      // Erros de gravação já são avisados pelo store; mantém o formulário aberto.
+      if (botao) botao.disabled = false;
+    }
   });
   if (!dlg.open) dlg.showModal();
   aoAbrir?.(form);
@@ -809,7 +858,7 @@ function abrirFormCliente(c) {
       });
       if (novo) $("#f-nome", form).focus();
     },
-    aoEnviar(fd, form) {
+    aoEnviar: async (fd, form) => {
       const valorCentavos = U.lerDinheiro(fd.get("valor"));
       const valor = $("#f-valor", form);
       const whats = $("#f-whats", form);
@@ -824,7 +873,7 @@ function abrirFormCliente(c) {
         return false;
       }
       const dia = Math.min(31, Math.max(1, Number(fd.get("diaVencimento")) || 1));
-      const id = S.salvarCliente({
+      const id = await S.salvarCliente({
         ...(c ? { id: c.id } : {}),
         nome: String(fd.get("nome")).trim().replace(/\s+/g, " "),
         whatsapp: U.soDigitos(fd.get("whatsapp")),
@@ -880,14 +929,14 @@ function abrirPagamento(m) {
       const valor = $("#p-valor", form);
       valor.addEventListener("input", () => valor.setCustomValidity(""));
     },
-    aoEnviar(fd, form) {
+    aoEnviar: async (fd, form) => {
       const valorPago = U.lerDinheiro(fd.get("valor"));
       if (valorPago == null || valorPago <= 0) {
         $("#p-valor", form).setCustomValidity("Informe o valor recebido.");
         form.reportValidity();
         return false;
       }
-      S.registrarPagamento(m.id, { valorPago, pagoEm: fd.get("pagoEm"), forma: fd.get("forma") });
+      await S.registrarPagamento(m.id, { valorPago, pagoEm: fd.get("pagoEm"), forma: fd.get("forma") });
       toast(`Pagamento de ${U.primeiroNome(c?.nome) || "cliente"} registrado`, { acao: "Desfazer", aoClicar: () => S.desfazerPagamento(m.id) });
     },
   });
@@ -944,14 +993,14 @@ function abrirEditarCobranca(m) {
         <div class="field"><label for="e-venc">Vencimento</label><input id="e-venc" name="vencimento" type="date" required value="${esc(m.vencimento)}"></div>
       </div>`,
     rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button><button type="submit" class="btn">${ic("check")}<span>Salvar</span></button>`,
-    aoEnviar(fd, form) {
+    aoEnviar: async (fd, form) => {
       const valor = U.lerDinheiro(fd.get("valor"));
       if (valor == null || valor <= 0) {
         $("#e-valor", form).setCustomValidity("Informe o valor.");
         form.reportValidity();
         return false;
       }
-      S.editarCobranca(m.id, { valor, vencimento: fd.get("vencimento") });
+      await S.editarCobranca(m.id, { valor, vencimento: fd.get("vencimento") });
       toast("Cobrança atualizada");
     },
   });
@@ -975,10 +1024,10 @@ function abrirSaidaCliente(c, tipo) {
           : ""
       }`,
     rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button><button type="submit" class="btn ${pausar ? "btn-warn" : "btn-danger"}">${ic(pausar ? "pause" : "ban")}<span>${pausar ? "Pausar" : "Cancelar plano"}</span></button>`,
-    aoEnviar(fd) {
+    aoEnviar: async (fd) => {
       const opcoes = { motivo: String(fd.get("motivo") || "").trim(), cancelarCobrancas: fd.get("cancelarCobrancas") === "on" };
-      if (pausar) S.pausarCliente(c.id, opcoes);
-      else S.cancelarCliente(c.id, opcoes);
+      if (pausar) await S.pausarCliente(c.id, opcoes);
+      else await S.cancelarCliente(c.id, opcoes);
       toast(pausar ? "Cliente pausado" : "Plano cancelado");
     },
   });
@@ -991,8 +1040,8 @@ function abrirReativar(c) {
       <p><strong>${esc(c.nome)}</strong> volta para a lista de ativos com o plano ${esc(S.plano(c.planoId)?.nome || "")} (${U.brl(c.valor)}/mês). Para mudar plano ou valor, edite o cliente depois.</p>
       <div class="field"><label for="r-mes">Primeira mensalidade</label><select id="r-mes" name="cobrarDesde">${opcoesMeses(U.mesAtual(), 0, 2)}</select></div>`,
     rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button><button type="submit" class="btn">${ic("play")}<span>Reativar</span></button>`,
-    aoEnviar(fd) {
-      S.reativarCliente(c.id, { cobrarDesde: fd.get("cobrarDesde") });
+    aoEnviar: async (fd) => {
+      await S.reativarCliente(c.id, { cobrarDesde: fd.get("cobrarDesde") });
       toast("Cliente reativado");
     },
   });
@@ -1029,7 +1078,7 @@ function abrirFormPlano(p) {
       preco.addEventListener("input", () => preco.setCustomValidity(""));
       atualizar();
     },
-    aoEnviar(fd, form) {
+    aoEnviar: async (fd, form) => {
       const variavel = fd.get("precoVariavel") === "on";
       const preco = variavel ? null : U.lerDinheiro(fd.get("preco"));
       if (!variavel && (preco == null || preco <= 0)) {
@@ -1037,7 +1086,7 @@ function abrirFormPlano(p) {
         form.reportValidity();
         return false;
       }
-      S.salvarPlano({
+      await S.salvarPlano({
         ...(p ? { id: p.id } : {}),
         nome: String(fd.get("nome")).trim(),
         tipo: fd.get("tipo"),
@@ -1201,7 +1250,7 @@ const ACOES = {
       tom: "btn-danger",
     });
     if (!ok) return;
-    S.excluirCliente(id);
+    await S.excluirCliente(id);
     location.hash = "#/clientes";
     toast("Cliente excluído");
   },
@@ -1211,8 +1260,8 @@ const ACOES = {
   pagar: ({ id }) => abrirPagamento(S.mensalidade(id)),
   mensalidade: ({ id }) => abrirMensalidade(S.mensalidade(id)),
   "editar-cobranca": ({ id }) => abrirEditarCobranca(S.mensalidade(id)),
-  desfazer: ({ id }) => {
-    S.desfazerPagamento(id);
+  desfazer: async ({ id }) => {
+    await S.desfazerPagamento(id);
     fecharSheet();
     toast("Pagamento desfeito");
   },
@@ -1226,11 +1275,11 @@ const ACOES = {
       tom: "btn-danger",
     });
     if (!ok) return;
-    S.cancelarCobranca(id);
+    await S.cancelarCobranca(id);
     toast("Cobrança cancelada", { acao: "Desfazer", aoClicar: () => S.reabrirCobranca(id) });
   },
-  "reabrir-cobranca": ({ id }) => {
-    S.reabrirCobranca(id);
+  "reabrir-cobranca": async ({ id }) => {
+    await S.reabrirCobranca(id);
     fecharSheet();
     toast("Cobrança reaberta");
   },
@@ -1241,7 +1290,7 @@ const ACOES = {
     if (!p) return;
     const ok = await confirmar({ titulo: "Excluir plano", texto: `Excluir o plano <strong>${esc(p.nome)}</strong>?`, botao: "Excluir", tom: "btn-danger" });
     if (!ok) return;
-    S.excluirPlano(id);
+    await S.excluirPlano(id);
     toast("Plano excluído");
   },
   backup: () => baixarBackup(),
@@ -1281,7 +1330,7 @@ document.addEventListener("click", (e) => {
     const fn = ACOES[alvo.dataset.act];
     if (fn) {
       e.preventDefault();
-      fn(alvo.dataset, alvo);
+      Promise.resolve(fn(alvo.dataset, alvo)).catch(() => {});
     }
     return;
   }

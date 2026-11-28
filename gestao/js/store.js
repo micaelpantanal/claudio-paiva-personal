@@ -89,18 +89,24 @@ const limpar = (obj) => Object.fromEntries(Object.entries(obj).filter(([, v]) =>
 
 function gravar(col, id, dados) {
   try {
-    return Promise.resolve(backend.put(col, id, limpar(dados))).catch(aoErroGravar);
+    return Promise.resolve(backend.put(col, id, limpar(dados))).catch((e) => {
+      aoErroGravar(e);
+      throw e;
+    });
   } catch (e) {
     aoErroGravar(e);
-    return Promise.resolve();
+    return Promise.reject(e);
   }
 }
 function apagar(col, id) {
   try {
-    return Promise.resolve(backend.remover(col, id)).catch(aoErroGravar);
+    return Promise.resolve(backend.remover(col, id)).catch((e) => {
+      aoErroGravar(e);
+      throw e;
+    });
   } catch (e) {
     aoErroGravar(e);
-    return Promise.resolve();
+    return Promise.reject(e);
   }
 }
 
@@ -455,6 +461,17 @@ export function resumoPlanos() {
 export const novosNoMes = (ym) => clientesOrdenados().filter((c) => U.mesDe(c.inicio) === ym);
 export const saidasNoMes = (ym) => clientesOrdenados().filter((c) => c.status === "cancelado" && U.mesDe(c.canceladoEm) === ym);
 
+/** Resumo de recebido × previsto dos últimos `n` meses, terminando em `ate`. */
+export function historicoMensal(ate, n = 6) {
+  const resultado = [];
+  for (let i = -(n - 1); i <= 0; i++) {
+    const ym = U.somaMeses(ate, i);
+    const r = resumoMes(ym);
+    resultado.push({ mes: ym, recebido: r.recebido, previsto: r.previsto });
+  }
+  return resultado;
+}
+
 export function mensagemCobranca(m) {
   const c = cliente(m.clienteId);
   const p = plano(m.planoId) || plano(c?.planoId);
@@ -476,12 +493,12 @@ export function mensagemCobranca(m) {
 const agora = () => new Date().toISOString();
 
 /** Cadastra ou atualiza um cliente. Devolve o id. */
-export function salvarCliente(dados) {
+export async function salvarCliente(dados) {
   const id = dados.id || U.novoId();
   const anterior = state.clientes.get(id);
   const { id: _ignorar, ...campos } = dados;
   const doc = anterior ? { ...campos, atualizadoEm: agora() } : { status: "ativo", ...campos, criadoEm: agora() };
-  gravar("clientes", id, doc);
+  await gravar("clientes", id, doc);
   const c = { ...(anterior || {}), ...doc, id };
 
   if (anterior) {
@@ -489,41 +506,44 @@ export function salvarCliente(dados) {
     const mudou =
       anterior.valor !== c.valor || anterior.planoId !== c.planoId || Number(anterior.diaVencimento) !== Number(c.diaVencimento) || anterior.inicio !== c.inicio;
     if (mudou) {
-      for (const m of mensalidadesDoCliente(id)) {
+      await Promise.all(mensalidadesDoCliente(id).map((m) => {
         if (m.status === "aberta" && m.competencia >= U.mesAtual()) {
-          gravar("mensalidades", m.id, { valor: c.valor, planoId: c.planoId, vencimento: vencimentoPara(c, m.competencia) });
+          return gravar("mensalidades", m.id, { valor: c.valor, planoId: c.planoId, vencimento: vencimentoPara(c, m.competencia) });
         }
-      }
+        return Promise.resolve();
+      }));
     }
   }
-  gerarMensalidades(c, { novo: !anterior });
+  await gerarMensalidades(c, { novo: !anterior });
   return id;
 }
 
-export function excluirCliente(id) {
-  for (const m of mensalidadesDoCliente(id)) apagar("mensalidades", m.id);
-  return apagar("clientes", id);
+export async function excluirCliente(id) {
+  await Promise.all(mensalidadesDoCliente(id).map((m) => apagar("mensalidades", m.id)));
+  await apagar("clientes", id);
 }
 
-function cancelarAbertas(id) {
-  for (const m of abertasDoCliente(id)) gravar("mensalidades", m.id, { status: "cancelada", canceladaEm: U.hoje() });
+async function cancelarAbertas(id) {
+  await Promise.all(abertasDoCliente(id).map((m) =>
+    gravar("mensalidades", m.id, { status: "cancelada", canceladaEm: U.hoje(), atualizadoEm: agora() })
+  ));
 }
 
-export function pausarCliente(id, { motivo = "", cancelarCobrancas = false } = {}) {
-  gravar("clientes", id, { status: "pausado", pausadoEm: U.hoje(), motivoSaida: motivo || null, atualizadoEm: agora() });
-  if (cancelarCobrancas) cancelarAbertas(id);
+export async function pausarCliente(id, { motivo = "", cancelarCobrancas = false } = {}) {
+  await gravar("clientes", id, { status: "pausado", pausadoEm: U.hoje(), motivoSaida: motivo || null, atualizadoEm: agora() });
+  if (cancelarCobrancas) await cancelarAbertas(id);
 }
 
-export function cancelarCliente(id, { motivo = "", cancelarCobrancas = false } = {}) {
-  gravar("clientes", id, { status: "cancelado", canceladoEm: U.hoje(), motivoSaida: motivo || null, atualizadoEm: agora() });
-  if (cancelarCobrancas) cancelarAbertas(id);
+export async function cancelarCliente(id, { motivo = "", cancelarCobrancas = false } = {}) {
+  await gravar("clientes", id, { status: "cancelado", canceladoEm: U.hoje(), motivoSaida: motivo || null, atualizadoEm: agora() });
+  if (cancelarCobrancas) await cancelarAbertas(id);
 }
 
-export function reativarCliente(id, { cobrarDesde = U.mesAtual() } = {}) {
+export async function reativarCliente(id, { cobrarDesde = U.mesAtual() } = {}) {
   const mudancas = { status: "ativo", cobrarDesde, pausadoEm: null, canceladoEm: null, motivoSaida: null, reativadoEm: U.hoje(), atualizadoEm: agora() };
-  gravar("clientes", id, mudancas);
+  await gravar("clientes", id, mudancas);
   const c = state.clientes.get(id);
-  if (c) gerarMensalidades({ ...c, ...mudancas, id });
+  if (c) await gerarMensalidades({ ...c, ...mudancas, id });
 }
 
 export const registrarPagamento = (id, { valorPago, pagoEm, forma }) =>
@@ -536,13 +556,13 @@ export const cancelarCobranca = (id) => gravar("mensalidades", id, { status: "ca
 export const reabrirCobranca = (id) => gravar("mensalidades", id, { status: "aberta", canceladaEm: null, atualizadoEm: agora() });
 export const editarCobranca = (id, { valor, vencimento }) => gravar("mensalidades", id, { valor, vencimento, atualizadoEm: agora() });
 
-export function salvarPlano(dados) {
+export async function salvarPlano(dados) {
   const id = dados.id || U.novoId();
   const { id: _ignorar, ...campos } = dados;
   if (!state.planos.has(id) && campos.ordem == null) {
     campos.ordem = Math.max(0, ...[...state.planos.values()].map((p) => p.ordem ?? 0)) + 1;
   }
-  gravar("planos", id, campos);
+  await gravar("planos", id, campos);
   return id;
 }
 export const excluirPlano = (id) => apagar("planos", id);
