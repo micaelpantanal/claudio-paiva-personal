@@ -22,8 +22,8 @@ firestore.rules         → quem pode entrar na gestão (fica só no computador;
 ## Seções
 
 1. **Início**: nome, CREF, chamada para os planos e WhatsApp
-2. **Sobre**: bio, formação e pós-graduação
-3. **Trajetória**: números (anos de experiência, título INBA, faixa preta) e missão
+2. **Sobre** (Minha história): bio, formação e especializações
+3. **Trajetória**: números (anos de experiência, título INBA, faixa preta), propósito e a frase “Ciência no planejamento, experiência na prática e dedicação em cada resultado.”
 4. **Planos**: Presencial, Silver Starter (R$ 140/mês) e Gold Premium (R$ 300/mês), cada um abre o WhatsApp com mensagem própria
 5. **Consultoria online**: itens inclusos e o passo a passo para começar
 6. **Resultados**: antes e depois
@@ -40,7 +40,7 @@ firestore.rules         → quem pode entrar na gestão (fica só no computador;
 | Cores | `assets/css/style.css` → variáveis no topo (`:root`) |
 | Fotos | substitua o arquivo em `assets/img/` mantendo o mesmo nome |
 
-Os "anos de experiência" e o ano do rodapé são calculados automaticamente (desde 1992).
+Os "anos de experiência" (no texto da história e nos números da Trajetória) e o ano do rodapé são calculados automaticamente (desde 1992).
 
 ## Rodar no computador
 
