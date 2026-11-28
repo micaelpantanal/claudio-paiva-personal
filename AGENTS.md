@@ -70,10 +70,11 @@ Depois de mudar JS ou CSS, recarregue sem cache.
 ## Publicar
 
 ```powershell
-firebase deploy --only hosting            # site + gestão
-firebase deploy --only firestore:rules    # só quando mudar quem pode entrar
+firebase.cmd deploy --only hosting            # site + gestão
+firebase.cmd deploy --only firestore:rules    # só quando mudar quem pode entrar
 ```
 
+- No PowerShell, use `firebase.cmd` (e `npm.cmd`): o Windows bloqueia o `firebase` puro (“execução de scripts foi desabilitada”).
 - Antes de publicar: teste no navegador, no tamanho de celular e de computador, sem erros no console.
 - Só faça commit, push ou deploy quando o dono do projeto pedir.
 - Os arquivos que não vão para o ar estão em `hosting.ignore`, no `firebase.json`.
