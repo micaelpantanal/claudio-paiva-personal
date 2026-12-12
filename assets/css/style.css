@@ -395,7 +395,7 @@ strong { color: var(--text); font-weight: 700; }
   gap: clamp(2.5rem, 6vw, 5.5rem); align-items: center;
 }
 .about-media { position: relative; max-width: 440px; width: 100%; justify-self: center; }
-.about-media .photo-frame img { aspect-ratio: 368 / 380; object-fit: cover; }
+.about-media .photo-frame img { aspect-ratio: 880 / 1023; object-fit: cover; }
 .cref-card {
   position: absolute; right: -14px; bottom: -22px;
   display: flex; align-items: center; gap: .8rem;
@@ -754,7 +754,7 @@ strong { color: var(--text); font-weight: 700; }
 .wa-float:hover { transform: scale(1.05); }
 .wa-float-label { font-weight: 800; font-size: .88rem; color: var(--wa-ink); max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .35s var(--ease); }
 .wa-float svg { color: var(--wa-ink); }
-@media (hover: hover) { .wa-float:hover .wa-float-label { max-width: 120px; } }
+@media (hover: hover) { .wa-float:hover .wa-float-label { max-width: 170px; } }
 @keyframes pulse {
   0% { box-shadow: 0 0 0 0 rgba(37, 211, 102, .5); }
   70% { box-shadow: 0 0 0 16px rgba(37, 211, 102, 0); }
