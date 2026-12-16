@@ -157,3 +157,82 @@ export function linkWhats(tel, mensagem) {
   if (!n) return "";
   return `https://wa.me/${n}${mensagem ? `?text=${encodeURIComponent(mensagem)}` : ""}`;
 }
+
+/* ---------- Pix Copia e Cola (BR Code · padrão Banco Central) ---------- */
+function ehCpfValido(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+  for (let t = 9; t < 11; t++) {
+    let soma = 0;
+    for (let i = 0; i < t; i++) soma += Number(d[i]) * (t + 1 - i);
+    const dig = ((soma * 10) % 11) % 10;
+    if (dig !== Number(d[t])) return false;
+  }
+  return true;
+}
+
+/** Normaliza a chave Pix para o formato aceito pelos bancos (CPF, CNPJ, e-mail, celular +55 ou aleatória). */
+export function normalizarChavePix(chave) {
+  const s = String(chave ?? "").trim();
+  if (!s) return "";
+  if (s.includes("@")) return s.toLowerCase();
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return s.toLowerCase();
+  const d = soDigitos(s);
+  if (s.startsWith("+")) return `+${d}`;
+  if (s.startsWith("(")) return d.length === 10 || d.length === 11 ? `+55${d}` : `+${d}`;
+  if (d.length === 14) return d;
+  if (d.length === 11) {
+    if (s.includes(".") || ehCpfValido(d)) return d;
+    if (d[2] === "9") return `+55${d}`;
+    return d;
+  }
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return `+${d}`;
+  return s;
+}
+
+const limparAsciiPix = (texto, max) =>
+  String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase()
+    .slice(0, max);
+
+/** CRC-16/CCITT-FALSE exigido no final do código Pix (campo 6304). */
+export function crc16Pix(texto) {
+  let crc = 0xffff;
+  for (const byte of new TextEncoder().encode(texto)) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+const tlv = (id, val) => `${id}${String(val.length).padStart(2, "0")}${val}`;
+
+/** Gera o código Pix Copia e Cola (EMV/BR Code) com valor exato em centavos. Vazio se não houver chave. */
+export function pixCopiaCola({ chave, nome = "Claudio Paiva", cidade = "Rio de Janeiro", valor = 0, txid = "***" } = {}) {
+  const chaveNorm = normalizarChavePix(chave);
+  if (!chaveNorm) return "";
+  const conta = tlv("00", "br.gov.bcb.pix") + tlv("01", chaveNorm);
+  const centavos = Math.round(Number(valor) || 0);
+  const nomeLimpo = limparAsciiPix(nome, 25) || "CLAUDIO PAIVA";
+  const cidadeLimpa = limparAsciiPix(cidade, 15) || "RIO DE JANEIRO";
+  const txidLimpo = txid === "***" ? "***" : String(txid || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
+
+  const corpo =
+    tlv("00", "01") +
+    tlv("26", conta) +
+    tlv("52", "0000") +
+    tlv("53", "986") +
+    (centavos > 0 ? tlv("54", (centavos / 100).toFixed(2)) : "") +
+    tlv("58", "BR") +
+    tlv("59", nomeLimpo) +
+    tlv("60", cidadeLimpa) +
+    tlv("62", tlv("05", txidLimpo)) +
+    "6304";
+  return corpo + crc16Pix(corpo);
+}

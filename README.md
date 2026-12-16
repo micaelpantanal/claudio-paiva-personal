@@ -84,9 +84,9 @@ Não tem link no site, não aparece no Google e só entra a conta Google autoriz
 
 **O que faz**
 
-- **Painel:** quanto já recebeu no mês, quanto falta, quem está atrasado, quem vence nos próximos 7 dias e a receita por plano
+- **Painel:** quanto já recebeu no mês, quanto falta, gráfico dos últimos 6 meses (recebido × previsto), atrasados, vencimentos dos próximos 7 dias, aniversariantes do mês e receita por plano
 - **Clientes:** cadastro com plano, valor combinado, dia do vencimento, objetivo, origem e observações de saúde; pausar, cancelar e reativar
-- **Cobranças:** a mensalidade de cada cliente ativo é criada sozinha todo mês. "Recebi" registra o pagamento (Pix, dinheiro ou cartão) e "Cobrar" abre o WhatsApp do aluno com a mensagem pronta
+- **Cobranças:** a mensalidade de cada cliente ativo é criada sozinha todo mês. "Recebi" registra o pagamento (Pix, dinheiro ou cartão), "Cobrar" abre o WhatsApp com mensagem pronta (e registra quando já foi cobrado), gera Pix Copia e Cola com valor exato e envia recibo após o pagamento
 - **Planos:** preço e quantos alunos e quanto rende cada plano. Mudar o preço não altera o valor de quem já é aluno
 - **Ajustes:** chave Pix, textos das mensagens de cobrança, backup dos dados e importação de clientes
 - **Importar clientes:** traz clientes e mensalidades de um arquivo `.json` (backup ou arquivo de importação). Mostra a lista para conferir antes de gravar e só acrescenta quem ainda não está no sistema (pelo código ou pelo nome): nada é apagado nem alterado
@@ -124,6 +124,7 @@ Para testar o login no computador, abra pelo endereço `http://localhost:...` (n
 ```
 gestao/index.html              → página do sistema (ícones e estrutura)
 gestao/app.css                 → visual (mesma identidade do site)
+gestao/sw.js                   → funcionamento offline no celular (PWA)
 gestao/js/app.js               → telas e botões
 gestao/js/store.js             → dados: planos, clientes, mensalidades, cálculos e dados de exemplo
 gestao/js/util.js              → dinheiro, datas, telefone e WhatsApp
@@ -139,4 +140,4 @@ então o sistema nunca cria duas para o mesmo mês.
 
 - [ ] Conseguir as fotos originais de antes e depois (as atuais foram recortadas do cartão)
 - [ ] Informar onde é o atendimento presencial (bairro ou academia)
-- [ ] Gestão, próximas fases: despesas e lucro, gráfico dos últimos meses, Pix com QR code, recibo, aniversariantes, avaliações físicas
+- [ ] Gestão, próximas fases: despesas e lucro, controle de troca de treino, avaliações físicas

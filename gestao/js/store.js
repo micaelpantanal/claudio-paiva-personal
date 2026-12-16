@@ -28,6 +28,8 @@ export const PLANOS_PADRAO = [
 export const CONFIG_PADRAO = {
   assinatura: "Claudio Paiva",
   chavePix: "",
+  cidadePix: "Rio de Janeiro",
+  ultimoBackupEm: null,
   msgLembrete:
     "Olá, {nome}! Tudo bem?\n" +
     "Passando para lembrar da mensalidade do plano {plano} referente a {mes}: {valor}, com vencimento em {vencimento}.\n" +
@@ -109,6 +111,19 @@ function apagar(col, id) {
     return Promise.reject(e);
   }
 }
+function lote(ops) {
+  if (!ops.length) return Promise.resolve();
+  try {
+    const limpos = ops.map((op) => (op.tipo === "delete" ? op : { ...op, dados: limpar(op.dados) }));
+    return Promise.resolve(backend.executarLote(limpos)).catch((e) => {
+      aoErroGravar(e);
+      throw e;
+    });
+  } catch (e) {
+    aoErroGravar(e);
+    return Promise.reject(e);
+  }
+}
 
 /* =========================================================
    Modo demonstração (localStorage)
@@ -163,10 +178,16 @@ export function iniciarDemo() {
       salvarLocal();
       publicar();
     },
-    gravarVarios(itens) {
-      for (const { col, id, dados } of itens) {
-        db[col] ??= {};
-        db[col][id] = { ...dados };
+    executarLote(ops) {
+      for (const op of ops) {
+        if (op.tipo === "delete") {
+          delete db[op.col]?.[op.id];
+        } else if (op.col === "config") {
+          db.config = op.merge ? { ...(db.config || {}), ...op.dados } : { ...op.dados };
+        } else {
+          db[op.col] ??= {};
+          db[op.col][op.id] = op.merge ? { ...(db[op.col][op.id] || {}), ...op.dados } : { ...op.dados };
+        }
       }
       salvarLocal();
       publicar();
@@ -226,12 +247,17 @@ export async function iniciarFirebase(aoMudarLogin) {
         tx.set(ref, dados);
         return true;
       }),
-    // Grava vários documentos de uma vez (lotes de até 400): ou entra o lote inteiro, ou nada.
-    async gravarVarios(itens) {
-      for (let i = 0; i < itens.length; i += 400) {
-        const lote = fs.writeBatch(db);
-        for (const { col, id, dados } of itens.slice(i, i + 400)) lote.set(fs.doc(db, col, id), dados);
-        await lote.commit();
+    // Executa várias gravações/exclusões de uma vez (lotes de até 400): ou entra o lote inteiro, ou nada.
+    async executarLote(ops) {
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = fs.writeBatch(db);
+        for (const op of ops.slice(i, i + 400)) {
+          const ref = fs.doc(db, op.col, op.id);
+          if (op.tipo === "delete") b.delete(ref);
+          else if (op.merge) b.set(ref, op.dados, { merge: true });
+          else b.set(ref, op.dados);
+        }
+        await b.commit();
       }
     },
     async entrar() {
@@ -299,6 +325,8 @@ function assinar(fs, db, aoNegado) {
       fs.collection(db, col),
       opcoes,
       (snap) => {
+        // Depois da sincronização inicial, ignora notificações só de metadados sem alteração real nos documentos.
+        if (sincronizado && !snap.docChanges().length) return;
         state[col] = new Map(snap.docs.map((d) => [d.id, { ...d.data(), id: d.id }]));
         marcar(col, snap.metadata);
       },
@@ -472,6 +500,36 @@ export function historicoMensal(ate, n = 6) {
   return resultado;
 }
 
+export function aniversariantesDoMes(ym = U.mesAtual()) {
+  const mes = String(ym).slice(5, 7);
+  const ano = Number(String(ym).slice(0, 4));
+  const hjMmDd = U.hoje().slice(5, 10);
+  return clientesAtivos()
+    .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.nascimento || "") && c.nascimento.slice(5, 7) === mes)
+    .sort((a, b) => a.nascimento.slice(8, 10).localeCompare(b.nascimento.slice(8, 10)) || porNome(a, b))
+    .map((c) => ({
+      cliente: c,
+      dia: Number(c.nascimento.slice(8, 10)),
+      hoje: c.nascimento.slice(5, 10) === hjMmDd && ym === U.mesAtual(),
+      idadeFaz: ano - Number(c.nascimento.slice(0, 4)),
+    }));
+}
+
+export function diasSemBackup() {
+  return state.config.ultimoBackupEm ? U.diffDias(state.config.ultimoBackupEm, U.hoje()) : null;
+}
+
+export function pixDaMensalidade(m) {
+  if (!m || !state.config.chavePix) return "";
+  return U.pixCopiaCola({
+    chave: state.config.chavePix,
+    nome: state.config.assinatura,
+    cidade: state.config.cidadePix,
+    valor: m.valor,
+    txid: `CP${String(m.competencia || "").replace("-", "")}`,
+  });
+}
+
 export function mensagemCobranca(m) {
   const c = cliente(m.clienteId);
   const p = plano(m.planoId) || plano(c?.planoId);
@@ -483,8 +541,36 @@ export function mensagemCobranca(m) {
     vencimento: U.diaMes(m.vencimento),
     mes: U.nomeMes(m.competencia),
     pix: state.config.chavePix,
+    pixCopiaCola: pixDaMensalidade(m),
     assinatura: state.config.assinatura,
   });
+}
+
+export function mensagemRecibo(m) {
+  const c = cliente(m.clienteId);
+  const p = plano(m.planoId) || plano(c?.planoId);
+  const forma = m.forma ? FORMAS[m.forma] : "";
+  return [
+    `Olá, ${U.primeiroNome(c?.nome) || "aluno"}! Recebi o seu pagamento. Obrigado!`,
+    "",
+    `Recibo · ${p?.nome || "Mensalidade"}`,
+    `Referência: ${U.capitalizar(U.mesExtenso(m.competencia))}`,
+    `Valor: ${U.brl(valorRecebido(m))}`,
+    `Data: ${U.dataBR(m.pagoEm)}${forma ? ` · ${forma}` : ""}`,
+    state.config.assinatura ? `\n${state.config.assinatura}` : "",
+  ]
+    .join("\n")
+    .trim();
+}
+
+export function mensagemAniversario(c) {
+  return [
+    `Olá, ${U.primeiroNome(c?.nome)}! Feliz aniversário!`,
+    "Desejo muita saúde, disposição e grandes conquistas nesse novo ciclo. Conte comigo nos treinos!",
+    state.config.assinatura || "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /* =========================================================
@@ -506,12 +592,16 @@ export async function salvarCliente(dados) {
     const mudou =
       anterior.valor !== c.valor || anterior.planoId !== c.planoId || Number(anterior.diaVencimento) !== Number(c.diaVencimento) || anterior.inicio !== c.inicio;
     if (mudou) {
-      await Promise.all(mensalidadesDoCliente(id).map((m) => {
-        if (m.status === "aberta" && m.competencia >= U.mesAtual()) {
-          return gravar("mensalidades", m.id, { valor: c.valor, planoId: c.planoId, vencimento: vencimentoPara(c, m.competencia) });
-        }
-        return Promise.resolve();
-      }));
+      const ajustes = mensalidadesDoCliente(id)
+        .filter((m) => m.status === "aberta" && m.competencia >= U.mesAtual())
+        .map((m) => ({
+          tipo: "set",
+          col: "mensalidades",
+          id: m.id,
+          dados: { valor: c.valor, planoId: c.planoId, vencimento: vencimentoPara(c, m.competencia), atualizadoEm: agora() },
+          merge: true,
+        }));
+      await lote(ajustes);
     }
   }
   await gerarMensalidades(c, { novo: !anterior });
@@ -519,14 +609,24 @@ export async function salvarCliente(dados) {
 }
 
 export async function excluirCliente(id) {
-  await Promise.all(mensalidadesDoCliente(id).map((m) => apagar("mensalidades", m.id)));
-  await apagar("clientes", id);
+  const ops = [
+    ...mensalidadesDoCliente(id).map((m) => ({ tipo: "delete", col: "mensalidades", id: m.id })),
+    { tipo: "delete", col: "clientes", id },
+  ];
+  await lote(ops);
 }
 
 async function cancelarAbertas(id) {
-  await Promise.all(abertasDoCliente(id).map((m) =>
-    gravar("mensalidades", m.id, { status: "cancelada", canceladaEm: U.hoje(), atualizadoEm: agora() })
-  ));
+  const hj = U.hoje();
+  const quando = agora();
+  const ops = abertasDoCliente(id).map((m) => ({
+    tipo: "set",
+    col: "mensalidades",
+    id: m.id,
+    dados: { status: "cancelada", canceladaEm: hj, atualizadoEm: quando },
+    merge: true,
+  }));
+  await lote(ops);
 }
 
 export async function pausarCliente(id, { motivo = "", cancelarCobrancas = false } = {}) {
@@ -552,6 +652,7 @@ export const registrarPagamento = (id, { valorPago, pagoEm, forma }) =>
 export const desfazerPagamento = (id) =>
   gravar("mensalidades", id, { status: "aberta", valorPago: null, pagoEm: null, forma: null, atualizadoEm: agora() });
 
+export const registrarCobrancaEnviada = (id) => gravar("mensalidades", id, { cobradoEm: U.hoje(), atualizadoEm: agora() });
 export const cancelarCobranca = (id) => gravar("mensalidades", id, { status: "cancelada", canceladaEm: U.hoje(), atualizadoEm: agora() });
 export const reabrirCobranca = (id) => gravar("mensalidades", id, { status: "aberta", canceladaEm: null, atualizadoEm: agora() });
 export const editarCobranca = (id, { valor, vencimento }) => gravar("mensalidades", id, { valor, vencimento, atualizadoEm: agora() });
@@ -568,6 +669,7 @@ export async function salvarPlano(dados) {
 export const excluirPlano = (id) => apagar("planos", id);
 
 export const salvarConfig = (campos) => gravar("config", "geral", { ...campos, atualizadoEm: agora() });
+export const registrarBackup = () => salvarConfig({ ultimoBackupEm: U.hoje() });
 
 export function backup() {
   const lista = (col) => [...state[col].values()];
@@ -648,14 +750,13 @@ export function analisarImportacao(dados) {
 /** Grava o que `analisarImportacao` separou e cria as mensalidades que faltarem até o mês atual. */
 export async function importar({ clientes, mensalidades }) {
   const quando = agora();
-  const itens = [
-    ...mensalidades.map(({ id, ...m }) => ({ col: "mensalidades", id, dados: limpar(m) })),
-    ...clientes.map(({ id, ...c }) => ({ col: "clientes", id, dados: limpar({ ...c, importadoEm: quando }) })),
+  const ops = [
+    ...mensalidades.map(({ id, ...m }) => ({ tipo: "set", col: "mensalidades", id, dados: m })),
+    ...clientes.map(({ id, ...c }) => ({ tipo: "set", col: "clientes", id, dados: { ...c, importadoEm: quando } })),
   ];
   try {
-    await backend.gravarVarios(itens);
-  } catch (e) {
-    aoErroGravar(e);
+    await lote(ops);
+  } catch {
     return false;
   }
   await Promise.all(clientes.map((c) => gerarMensalidades(c)));

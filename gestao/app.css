@@ -466,16 +466,23 @@ button { font: inherit; color: inherit; }
 .graf {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-  margin-top: 14px;
+  gap: 4px;
+  margin-top: 12px;
 }
 .graf-col {
   display: grid;
   grid-template-rows: auto 1fr auto;
   gap: 6px;
   min-width: 0;
+  padding: 6px 3px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   text-align: center;
+  cursor: pointer;
+  transition: background 0.2s var(--ease);
 }
+.graf-col:hover { background: rgba(59, 180, 255, 0.06); }
 .graf-val {
   font-size: 0.7rem;
   font-weight: 800;
@@ -489,6 +496,7 @@ button { font: inherit; color: inherit; }
 .graf-trilho {
   position: relative;
   height: clamp(100px, 22vw, 180px);
+  margin-top: 4px;
   display: flex;
   align-items: flex-end;
 }
@@ -497,9 +505,11 @@ button { font: inherit; color: inherit; }
   min-height: 3px;
   border-radius: 5px 5px 0 0;
   background: var(--grad-brand);
-  transition: height 0.5s var(--ease);
+  transition: height 0.5s var(--ease), opacity 0.2s var(--ease);
 }
+.graf-bar.vazia { min-height: 0; }
 .graf-col:not(.graf-atual) .graf-bar { opacity: 0.5; }
+.graf-col:not(.graf-atual):hover .graf-bar { opacity: 0.75; }
 .graf-atual .graf-bar { box-shadow: 0 0 20px rgba(59, 180, 255, 0.25); }
 .graf-meta {
   position: absolute;
@@ -816,6 +826,28 @@ details.mais .form { margin-top: 14px; }
 .aviso { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--info-bg); color: var(--ice); font-size: 0.88rem; line-height: 1.45; }
 .aviso.bad { background: var(--bad-bg); color: #ffd0d0; }
 .aviso.warn { background: var(--warn-bg); color: #ffe7b3; }
+.aviso-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  padding: 10px 12px 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  border: 1px solid rgba(255, 200, 87, 0.25);
+  color: #ffe7b3;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+.aviso-barra > span { flex: 1 1 200px; }
+.aviso-barra-acoes { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+.aviso-barra .link { color: var(--warn); }
+.aviso-barra .icon-btn { width: 32px; height: 32px; color: #ffe7b3; }
+
+.row-aniv { gap: 10px; padding-right: 14px; }
+.row-aniv .row-btn { flex: 1; width: auto; text-decoration: none; }
+.row-aniv .btn { flex: none; }
 
 /* ---------- Janela (bottom sheet no celular) ---------- */
 dialog#sheet {

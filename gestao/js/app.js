@@ -11,6 +11,8 @@ const ui = {
   mes: U.mesAtual(),
   clientes: { status: "ativo", plano: "", busca: "" },
   cobrancas: "todas",
+  cobrancasBusca: "",
+  esconderAvisoBackup: false,
   recemCriado: null,
   montado: false,
   rotaAnterior: "",
@@ -42,6 +44,31 @@ const tile = (rotulo, valor, icone, nota = "") =>
   `<div class="tile">${ic(icone)}<span class="rotulo">${rotulo}</span><span class="valor">${valor}</span>${nota ? `<small>${nota}</small>` : ""}</div>`;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
+function textoCobrado(iso, hj) {
+  if (!iso) return "";
+  if (iso === hj) return "cobrado hoje";
+  if (U.diffDias(iso, hj) === 1) return "cobrado ontem";
+  return `cobrado em ${U.diaMes(iso)}`;
+}
+
+async function copiarTexto(texto, aviso) {
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(texto);
+    else {
+      const ta = document.createElement("textarea");
+      ta.value = texto;
+      ta.style.cssText = "position:fixed;opacity:0";
+      document.body.append(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    toast(aviso);
+  } catch {
+    toast("Não foi possível copiar automaticamente.", { erro: true });
+  }
+}
+
 function navMes() {
   const atual = U.mesAtual();
   return `<div class="mes-nav">
@@ -62,22 +89,24 @@ const brlCompacto = (centavos) => {
   return String(reais);
 };
 
-/** Gráfico de barras: recebido × previsto dos últimos 6 meses. */
+/** Gráfico de barras: recebido × previsto dos últimos 6 meses. Tocar em um mês abre aquele mês. */
 function graficoReceita() {
   const dados = S.historicoMensal(ui.mes, 6);
   const max = Math.max(...dados.map((d) => Math.max(d.recebido, d.previsto)), 1);
   const cols = dados
     .map((d) => {
-      const pRec = Math.round((d.recebido / max) * 100);
-      const pPrev = d.previsto ? Math.round((d.previsto / max) * 100) : 0;
-      return `<div class="graf-col${d.mes === ui.mes ? " graf-atual" : ""}">
-        <span class="graf-val" title="${U.brl(d.recebido)}">${brlCompacto(d.recebido)}</span>
-        <div class="graf-trilho">
-          <div class="graf-bar" style="height:${pRec}%"></div>
-          ${pPrev ? `<div class="graf-meta" style="bottom:${pPrev}%" title="Previsto: ${U.brl(d.previsto)}"></div>` : ""}
-        </div>
+      const pRec = d.recebido > 0 ? Math.round((d.recebido / max) * 100) : 0;
+      const pPrev = d.previsto > 0 ? Math.round((d.previsto / max) * 100) : 0;
+      const atual = d.mes === ui.mes;
+      const resumo = `${U.capitalizar(U.mesExtenso(d.mes))} · Recebido: ${U.brl(d.recebido)}${d.previsto ? ` · Previsto: ${U.brl(d.previsto)}` : ""}`;
+      return `<button type="button" class="graf-col${atual ? " graf-atual" : ""}" data-act="ir-mes" data-mes="${d.mes}" title="${esc(resumo)}" aria-label="${esc(resumo)}"${atual ? ' aria-current="true"' : ""}>
+        <span class="graf-val">${brlCompacto(d.recebido)}</span>
+        <span class="graf-trilho">
+          <span class="graf-bar${d.recebido > 0 ? "" : " vazia"}" style="height:${pRec}%"></span>
+          ${pPrev ? `<span class="graf-meta" style="bottom:${pPrev}%"></span>` : ""}
+        </span>
         <span class="graf-mes">${U.nomeMes(d.mes).slice(0, 3)}</span>
-      </div>`;
+      </button>`;
     })
     .join("");
 
@@ -110,6 +139,7 @@ function linhaCobranca(m, { titulo = "cliente", mostrarMes = false } = {}) {
   if (mostrarMes) sub += ` · ref. ${U.mesCurto(m.competencia)}`;
 
   const emAberto = s === "aberta" || s === "atrasada";
+  if (emAberto && m.cobradoEm) sub += ` · <span class="txt-dim">${textoCobrado(m.cobradoEm, hj)}</span>`;
   const link = emAberto ? U.linkWhats(c?.whatsapp, S.mensagemCobranca(m)) : "";
   const icone = titulo === "mes" ? `<span class="mes-badge">${U.nomeMes(m.competencia).slice(0, 3)}</span>` : avatar(c, p);
 
@@ -122,7 +152,7 @@ function linhaCobranca(m, { titulo = "cliente", mostrarMes = false } = {}) {
     ${
       emAberto
         ? `<div class="row-acoes">
-            ${link ? `<a class="btn btn-sm btn-wa" href="${esc(link)}" target="_blank" rel="noopener">${ic("wa")}<span>Cobrar</span></a>` : ""}
+            ${link ? `<a class="btn btn-sm btn-wa" href="${esc(link)}" target="_blank" rel="noopener" data-cobrar="${esc(m.id)}">${ic("wa")}<span>Cobrar</span></a>` : ""}
             <button type="button" class="btn btn-sm btn-ok" data-act="pagar" data-id="${esc(m.id)}">${ic("check")}<span>Recebi</span></button>
           </div>`
         : ""
@@ -161,7 +191,11 @@ const TELAS = {
     const recorrente = S.receitaRecorrente();
     const atrasadas = S.atrasadas();
     const proximas = S.vencendo(7);
+    const aniversariantes = S.aniversariantesDoMes(ym);
     const planos = S.resumoPlanos().filter((x) => x.ativos > 0 || x.plano.ativo !== false);
+    const diasBackup = S.diasSemBackup();
+    const mostrarLembreteBackup =
+      S.state.modo === "firebase" && !ui.esconderAvisoBackup && S.state.clientes.size > 0 && (diasBackup == null || diasBackup >= 30);
     const hora = new Date().getHours();
     const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
     const nome = U.primeiroNome(S.state.usuario?.nome) || "Claudio";
@@ -190,10 +224,36 @@ const TELAS = {
       })
       .join("");
 
+    const listaAniv = aniversariantes
+      .map(({ cliente: c, dia, hoje: ehHoje, idadeFaz }) => {
+        const p = S.plano(c.planoId);
+        const link = U.linkWhats(c.whatsapp, S.mensagemAniversario(c));
+        const sub = `${ehHoje ? `<span class="txt-ok">Hoje!</span>` : `Dia ${String(dia).padStart(2, "0")}`}${idadeFaz > 0 ? ` · faz ${idadeFaz} anos` : ""}`;
+        return `<div class="row row-aniv">
+          <a class="row-btn" href="#/cliente/${encodeURIComponent(c.id)}">
+            ${avatar(c, p)}
+            <span class="row-main"><span class="row-title">${esc(c.nome)}</span><span class="row-sub">${sub}</span></span>
+          </a>
+          ${link ? `<a class="btn btn-sm btn-wa" href="${esc(link)}" target="_blank" rel="noopener">${ic("gift")}<span>Parabéns</span></a>` : ""}
+        </div>`;
+      })
+      .join("");
+
     return {
       titulo: "Painel",
       html: `
         <div class="saudacao"><p class="kicker">${saudacao}, ${esc(nome)}</p><p class="hoje">${esc(U.dataExtensa(hj))}</p></div>
+        ${
+          mostrarLembreteBackup
+            ? `<div class="aviso-barra warn">
+                <span>${diasBackup == null ? "Faça um backup dos seus dados para garantir uma cópia de segurança." : `Faz ${diasBackup} dias desde o último backup.`}</span>
+                <div class="aviso-barra-acoes">
+                  <button type="button" class="link" data-act="backup">Baixar agora</button>
+                  <button type="button" class="icon-btn" data-act="fechar-aviso-backup" aria-label="Fechar aviso">${ic("x")}</button>
+                </div>
+              </div>`
+            : ""
+        }
         ${navMes()}
         <section class="hero">
           <p class="rotulo">Recebido em ${esc(mesCurto)}</p>
@@ -226,6 +286,14 @@ const TELAS = {
             <header class="card-head"><h2 class="card-title">Receita por plano</h2><a class="link" href="#/planos">Ver planos</a></header>
             ${listaPlanos || vazio("Nenhum plano cadastrado.")}
           </section>
+          ${
+            aniversariantes.length
+              ? `<section class="card">
+                  <header class="card-head"><h2 class="card-title">Aniversariantes de ${esc(mesCurto)}</h2><span class="contador">${aniversariantes.length}</span></header>
+                  <div class="rows">${listaAniv}</div>
+                </section>`
+              : ""
+          }
         </div>`,
     };
   },
@@ -326,7 +394,7 @@ const TELAS = {
                 ? `<a class="btn btn-ghost" href="${esc(linkConversa)}" target="_blank" rel="noopener">${ic("wa")}<span>Conversar</span></a>`
                 : `<button type="button" class="btn btn-ghost" data-act="editar-cliente" data-id="${esc(c.id)}">${ic("wa")}<span>Adicionar WhatsApp</span></button>`
             }
-            ${linkCobrar ? `<a class="btn btn-wa" href="${esc(linkCobrar)}" target="_blank" rel="noopener">${ic("wa")}<span>Cobrar</span></a>` : ""}
+            ${linkCobrar ? `<a class="btn btn-wa" href="${esc(linkCobrar)}" target="_blank" rel="noopener" data-cobrar="${esc(proxima.id)}">${ic("wa")}<span>Cobrar</span></a>` : ""}
             ${proxima ? `<button type="button" class="btn btn-ok" data-act="pagar" data-id="${esc(proxima.id)}">${ic("check")}<span>Recebi ${U.nomeMes(proxima.competencia).slice(0, 3)}</span></button>` : ""}
           </div>
         </section>
@@ -378,7 +446,11 @@ const TELAS = {
     const nomes = { todas: "Todas", abertas: "A receber", atrasadas: "Atrasadas", pagas: "Pagas", canceladas: "Canceladas" };
     const conta = (g) => doMes.filter((m) => grupos[g](S.situacao(m, hj))).length;
     const filtro = grupos[ui.cobrancas] ? ui.cobrancas : "todas";
-    const lista = doMes.filter((m) => grupos[filtro](S.situacao(m, hj)));
+    const q = U.normalizar(ui.cobrancasBusca);
+    const lista = doMes.filter(
+      (m) => grupos[filtro](S.situacao(m, hj)) && (!q || U.normalizar(S.cliente(m.clienteId)?.nome || "").includes(q))
+    );
+    const mostrarBusca = doMes.length > 5 || ui.cobrancasBusca.length > 0;
     const antigas = ym === U.mesAtual() ? S.atrasadas().filter((m) => m.competencia < ym) : [];
 
     return {
@@ -393,6 +465,11 @@ const TELAS = {
           </div>
           <div class="barra${pct >= 100 ? " ok" : ""}"><span style="width:${Math.min(pct, 100)}%"></span></div>
         </section>
+        ${
+          mostrarBusca
+            ? `<label class="busca"><span class="sr-only">Buscar cliente nas cobranças</span>${ic("search")}<input id="busca-cobrancas" type="search" placeholder="Buscar cliente neste mês" value="${esc(ui.cobrancasBusca)}" autocomplete="off" enterkeyhint="search"></label>`
+            : ""
+        }
         <div class="filtros" role="group" aria-label="Filtrar cobranças">
           ${Object.keys(grupos)
             .filter((g) => g !== "canceladas" || conta(g) > 0)
@@ -416,6 +493,15 @@ const TELAS = {
               </section>`
             : ""
         }`,
+      depois(view) {
+        const busca = $("#busca-cobrancas", view);
+        if (busca) {
+          busca.addEventListener("input", (e) => {
+            ui.cobrancasBusca = e.target.value;
+            render();
+          });
+        }
+      },
     };
   },
 
@@ -457,6 +543,12 @@ const TELAS = {
   ajustes() {
     const cfg = S.state.config;
     const demo = S.state.modo === "demo";
+    const diasBackup = S.diasSemBackup();
+    const avisoBackup = cfg.ultimoBackupEm
+      ? diasBackup >= 30
+        ? `<div class="aviso warn">Último backup em <strong>${U.dataBR(cfg.ultimoBackupEm)}</strong> (há ${diasBackup} dias). Vale baixar uma nova cópia.</div>`
+        : `<p class="hint">Último backup em <strong>${U.dataBR(cfg.ultimoBackupEm)}</strong>.</p>`
+      : `<div class="aviso warn">Nenhum backup baixado ainda.</div>`;
     return {
       titulo: "Ajustes",
       html: `
@@ -464,7 +556,12 @@ const TELAS = {
           <h2>Mensagens de cobrança</h2>
           <div class="field-row">
             <div class="field"><label for="a-assinatura">Assinatura</label><input id="a-assinatura" name="assinatura" value="${esc(cfg.assinatura)}" autocomplete="off"></div>
-            <div class="field"><label for="a-pix">Chave Pix</label><input id="a-pix" name="chavePix" value="${esc(cfg.chavePix)}" placeholder="CPF, e-mail, celular ou aleatória" autocomplete="off"></div>
+            <div class="field"><label for="a-cidade">Cidade (para o Pix)</label><input id="a-cidade" name="cidadePix" value="${esc(cfg.cidadePix || "Rio de Janeiro")}" placeholder="Rio de Janeiro" autocomplete="off"></div>
+          </div>
+          <div class="field">
+            <label for="a-pix">Chave Pix</label>
+            <input id="a-pix" name="chavePix" value="${esc(cfg.chavePix)}" placeholder="CPF, e-mail, celular (+5521...) ou aleatória" autocomplete="off">
+            <p class="hint">Com a chave preenchida, o sistema também gera o código <strong>Pix Copia e Cola</strong> com o valor exato de cada mensalidade.</p>
           </div>
           <div class="field">
             <label for="a-lembrete">Lembrete (antes de vencer)</label>
@@ -476,8 +573,8 @@ const TELAS = {
           </div>
           <div class="field">
             <span class="label">Palavras que o sistema troca sozinho</span>
-            <div class="variaveis">${["nome", "plano", "valor", "vencimento", "mes", "pix", "assinatura"].map((v) => `<code>{${v}}</code>`).join("")}</div>
-            <p class="hint">Linha com {pix} some da mensagem enquanto a chave Pix estiver vazia.</p>
+            <div class="variaveis">${["nome", "plano", "valor", "vencimento", "mes", "pix", "pixCopiaCola", "assinatura"].map((v) => `<code>{${v}}</code>`).join("")}</div>
+            <p class="hint">Linhas com {pix} ou {pixCopiaCola} somem da mensagem enquanto a chave Pix estiver vazia.</p>
           </div>
           <div class="field">
             <span class="label">Como o aluno recebe (exemplo do lembrete)</span>
@@ -488,7 +585,8 @@ const TELAS = {
 
         <section class="card form">
           <h2>Cópia de segurança</h2>
-          <p class="hint">Baixa um arquivo com todos os clientes, planos e mensalidades. Bom guardar um por mês.</p>
+          ${avisoBackup}
+          <p class="hint">Baixa um arquivo com todos os clientes, planos e mensalidades. Recomendado fazer uma vez por mês.<br><strong>Privacidade (LGPD):</strong> o arquivo contém observações de saúde dos alunos — guarde em local seguro e não compartilhe.</p>
           <div><button type="button" class="btn btn-ghost" data-act="backup">${ic("download")} Baixar backup</button></div>
         </section>
 
@@ -527,14 +625,19 @@ const TELAS = {
           const fd = new FormData(form);
           const p = S.plano(exemplo?.planoId) || S.planosOrdenados()[0];
           const ym = U.mesAtual();
+          const valorEx = exemplo?.valor ?? p?.preco ?? 14000;
+          const chavePix = String(fd.get("chavePix") || "").trim();
+          const assinatura = String(fd.get("assinatura") || "").trim();
+          const cidadePix = String(fd.get("cidadePix") || "").trim() || "Rio de Janeiro";
           $("#previa-msg", view).textContent = U.preencher(fd.get("msgLembrete"), {
             nome: U.primeiroNome(exemplo?.nome) || "Ana",
             plano: p?.nome || "Silver Starter",
-            valor: U.brl(exemplo?.valor ?? p?.preco ?? 14000),
+            valor: U.brl(valorEx),
             vencimento: U.diaMes(U.vencimentoDe(ym, exemplo?.diaVencimento || 10)),
             mes: U.nomeMes(ym),
-            pix: fd.get("chavePix"),
-            assinatura: fd.get("assinatura"),
+            pix: chavePix,
+            pixCopiaCola: chavePix ? U.pixCopiaCola({ chave: chavePix, nome: assinatura, cidade: cidadePix, valor: valorEx, txid: `CP${ym.replace("-", "")}` }) : "",
+            assinatura,
           });
         };
         previa();
@@ -550,6 +653,7 @@ const TELAS = {
           await S.salvarConfig({
             assinatura: String(fd.get("assinatura")).trim(),
             chavePix: String(fd.get("chavePix")).trim(),
+            cidadePix: String(fd.get("cidadePix") || "").trim() || "Rio de Janeiro",
             msgLembrete: String(fd.get("msgLembrete")).trim() || S.CONFIG_PADRAO.msgLembrete,
             msgAtraso: String(fd.get("msgAtraso")).trim() || S.CONFIG_PADRAO.msgAtraso,
           }).then(() => {
@@ -686,7 +790,7 @@ function telaLogin(estado = {}) {
 
 function telaFalha(texto) {
   ui.montado = false;
-  $("#app").innerHTML = `<div class="login"><div class="login-card"><img class="login-logo" src="/assets/img/logo.png" alt="" width="936" height="681"><div class="aviso bad">${texto}</div><button type="button" class="btn btn-block" onclick="location.reload()">Tentar de novo</button></div></div>`;
+  $("#app").innerHTML = `<div class="login"><div class="login-card"><img class="login-logo" src="/assets/img/logo.png" alt="" width="936" height="681"><div class="aviso bad">${texto}</div><button type="button" class="btn btn-block" data-act="recarregar">Tentar de novo</button></div></div>`;
 }
 
 function mensagemErroLogin(e) {
@@ -811,7 +915,7 @@ function abrirFormCliente(c) {
     titulo: novo ? "Novo cliente" : "Editar cliente",
     corpo: `
       <div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" name="nome" required value="${esc(v.nome)}" autocapitalize="words"></div>
-      <div class="field"><label for="f-whats">WhatsApp com DDD</label><input id="f-whats" name="whatsapp" type="tel" inputmode="tel" required placeholder="(21) 90000-0000" value="${esc(v.whatsapp ? U.telefoneBR(v.whatsapp) : "")}"></div>
+      <div class="field"><label for="f-whats">WhatsApp com DDD</label><input id="f-whats" name="whatsapp" type="tel" inputmode="tel" placeholder="(21) 90000-0000" value="${esc(v.whatsapp ? U.telefoneBR(v.whatsapp) : "")}"></div>
       <div class="field-row">
         <div class="field"><label for="f-plano">Plano</label>
           <select id="f-plano" name="planoId" required>${planos.map((p) => `<option value="${esc(p.id)}" ${p.id === v.planoId ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select>
@@ -868,7 +972,8 @@ function abrirFormCliente(c) {
         form.reportValidity();
         return false;
       }
-      if (!U.numeroWhats(fd.get("whatsapp"))) {
+      const whatsDigitado = String(fd.get("whatsapp") || "").trim();
+      if (whatsDigitado && !U.numeroWhats(whatsDigitado)) {
         whats.setCustomValidity("Informe o número com DDD, ex.: (21) 99999-9999.");
         form.reportValidity();
         return false;
@@ -950,17 +1055,23 @@ function abrirMensalidade(m) {
   const s = S.situacao(m);
   const emAberto = s === "aberta" || s === "atrasada";
   const link = emAberto ? U.linkWhats(c?.whatsapp, S.mensagemCobranca(m)) : "";
+  const linkRecibo = s === "paga" ? U.linkWhats(c?.whatsapp, S.mensagemRecibo(m)) : "";
+  const temPix = emAberto && !!S.pixDaMensalidade(m);
   const atraso = s === "atrasada" ? U.diffDias(m.vencimento, U.hoje()) : 0;
 
   let botoes = "";
   if (emAberto) {
     botoes = `
       <button type="button" class="btn" data-act="pagar" data-id="${esc(m.id)}">${ic("check")}<span>Registrar pagamento</span></button>
-      ${link ? `<a class="btn btn-wa" href="${esc(link)}" target="_blank" rel="noopener">${ic("wa")}<span>Cobrar no WhatsApp</span></a>` : ""}
+      ${link ? `<a class="btn btn-wa" href="${esc(link)}" target="_blank" rel="noopener" data-cobrar="${esc(m.id)}">${ic("wa")}<span>Cobrar no WhatsApp</span></a>` : ""}
+      ${temPix ? `<button type="button" class="btn btn-ghost" data-act="copiar-pix" data-id="${esc(m.id)}">${ic("pix")}<span>Copiar Pix (${U.brl(m.valor)})</span></button>` : ""}
       <button type="button" class="btn btn-ghost" data-act="editar-cobranca" data-id="${esc(m.id)}">${ic("edit")}<span>Mudar valor ou vencimento</span></button>
       <button type="button" class="btn btn-danger" data-act="cancelar-cobranca" data-id="${esc(m.id)}">${ic("ban")}<span>Cancelar esta cobrança</span></button>`;
   } else if (s === "paga") {
-    botoes = `<button type="button" class="btn btn-ghost" data-act="desfazer" data-id="${esc(m.id)}">${ic("undo")}<span>Desfazer pagamento</span></button>`;
+    botoes = `
+      ${linkRecibo ? `<a class="btn btn-wa" href="${esc(linkRecibo)}" target="_blank" rel="noopener">${ic("wa")}<span>Enviar recibo no WhatsApp</span></a>` : ""}
+      <button type="button" class="btn btn-ghost" data-act="copiar-recibo" data-id="${esc(m.id)}">${ic("copy")}<span>Copiar recibo</span></button>
+      <button type="button" class="btn btn-ghost" data-act="desfazer" data-id="${esc(m.id)}">${ic("undo")}<span>Desfazer pagamento</span></button>`;
   } else {
     botoes = `<button type="button" class="btn btn-ghost" data-act="reabrir-cobranca" data-id="${esc(m.id)}">${ic("undo")}<span>Reabrir cobrança</span></button>`;
   }
@@ -976,6 +1087,7 @@ function abrirMensalidade(m) {
         <div><dt>Situação</dt><dd>${chipSituacao(s)}</dd></div>
         <div><dt>Valor</dt><dd>${U.brl(m.valor)}</dd></div>
         <div><dt>Vencimento</dt><dd>${U.dataBR(m.vencimento)}${atraso ? `<small class="txt-bad">${plural(atraso, "dia", "dias")} de atraso</small>` : ""}</dd></div>
+        ${emAberto && m.cobradoEm ? `<div><dt>Última cobrança</dt><dd>${U.dataBR(m.cobradoEm)}<small>${textoCobrado(m.cobradoEm, U.hoje())}</small></dd></div>` : ""}
         ${s === "paga" ? `<div><dt>Pago em</dt><dd>${U.dataBR(m.pagoEm)}<small>${esc(S.FORMAS[m.forma] || "")}</small></dd></div><div><dt>Recebido</dt><dd>${U.brl(S.valorRecebido(m))}</dd></div>` : ""}
       </dl>
       <div class="acoes-lista">${botoes}</div>
@@ -994,6 +1106,10 @@ function abrirEditarCobranca(m) {
         <div class="field"><label for="e-venc">Vencimento</label><input id="e-venc" name="vencimento" type="date" required value="${esc(m.vencimento)}"></div>
       </div>`,
     rodape: `<button type="button" class="btn btn-ghost" data-fechar>Voltar</button><button type="submit" class="btn">${ic("check")}<span>Salvar</span></button>`,
+    aoAbrir(form) {
+      const valor = $("#e-valor", form);
+      valor.addEventListener("input", () => valor.setCustomValidity(""));
+    },
     aoEnviar: async (fd, form) => {
       const valor = U.lerDinheiro(fd.get("valor"));
       if (valor == null || valor <= 0) {
@@ -1112,6 +1228,7 @@ function baixarBackup() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  S.registrarBackup().catch(() => {});
   toast("Backup baixado");
 }
 
@@ -1229,6 +1346,12 @@ const ACOES = {
     ui.mes = U.mesAtual();
     render();
   },
+  "ir-mes": ({ mes }) => {
+    if (!mes || mes === ui.mes) return;
+    ui.mes = mes;
+    render();
+  },
+  recarregar: () => location.reload(),
   "filtro-clientes": ({ valor }) => {
     ui.clientes.status = valor;
     render();
@@ -1259,6 +1382,18 @@ const ACOES = {
   reativar: ({ id }) => S.cliente(id) && abrirReativar(S.cliente(id)),
   pagar: ({ id }) => abrirPagamento(S.mensalidade(id)),
   mensalidade: ({ id }) => abrirMensalidade(S.mensalidade(id)),
+  "copiar-pix": ({ id }) => {
+    const codigo = S.pixDaMensalidade(S.mensalidade(id));
+    if (codigo) copiarTexto(codigo, "Pix Copia e Cola copiado");
+  },
+  "copiar-recibo": ({ id }) => {
+    const m = S.mensalidade(id);
+    if (m) copiarTexto(S.mensagemRecibo(m), "Recibo copiado");
+  },
+  "fechar-aviso-backup": () => {
+    ui.esconderAvisoBackup = true;
+    render();
+  },
   "editar-cobranca": ({ id }) => abrirEditarCobranca(S.mensalidade(id)),
   desfazer: async ({ id }) => {
     await S.desfazerPagamento(id);
@@ -1325,6 +1460,9 @@ const ACOES = {
 };
 
 document.addEventListener("click", (e) => {
+  const cobrar = e.target.closest("[data-cobrar]");
+  if (cobrar?.dataset.cobrar) S.registrarCobrancaEnviada(cobrar.dataset.cobrar).catch(() => {});
+
   const alvo = e.target.closest("[data-act]");
   if (alvo) {
     const fn = ACOES[alvo.dataset.act];
@@ -1372,6 +1510,7 @@ function iniciarEventos() {
 }
 
 async function iniciar() {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/gestao/sw.js").catch(() => {});
   iniciarEventos();
   if (S.modoDemo()) {
     await S.iniciarDemo();
