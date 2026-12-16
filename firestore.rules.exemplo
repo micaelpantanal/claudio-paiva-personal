@@ -18,8 +18,49 @@ service cloud.firestore {
         ];
     }
 
-    match /{documento=**} {
-      allow read, write: if autorizado();
+    function planoValido(d) {
+      return d.nome is string && d.nome.size() > 0 && d.nome.size() <= 120
+        && d.tipo in ['presencial', 'online']
+        && (d.preco == null || (d.preco is int && d.preco >= 0))
+        && d.precoVariavel is bool;
+    }
+
+    function clienteValido(d) {
+      return d.nome is string && d.nome.size() > 0 && d.nome.size() <= 150
+        && d.planoId is string && d.planoId.size() > 0
+        && d.valor is int && d.valor >= 0
+        && d.diaVencimento is int && d.diaVencimento >= 1 && d.diaVencimento <= 31
+        && d.status in ['ativo', 'pausado', 'cancelado'];
+    }
+
+    function mensalidadeValida(id, d) {
+      return d.clienteId is string && d.clienteId.size() > 0
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-[0-9]{2}$')
+        && id == d.clienteId + '_' + d.competencia
+        && d.vencimento is string && d.vencimento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.valor is int && d.valor >= 0
+        && d.status in ['aberta', 'paga', 'cancelada']
+        && (!('valorPago' in d) || d.valorPago == null || (d.valorPago is int && d.valorPago >= 0));
+    }
+
+    match /planos/{id} {
+      allow read, delete: if autorizado();
+      allow create, update: if autorizado() && planoValido(request.resource.data);
+    }
+
+    match /clientes/{id} {
+      allow read, delete: if autorizado();
+      allow create, update: if autorizado() && clienteValido(request.resource.data);
+    }
+
+    match /mensalidades/{id} {
+      allow read, delete: if autorizado();
+      allow create, update: if autorizado() && mensalidadeValida(id, request.resource.data);
+    }
+
+    match /config/geral {
+      allow read: if autorizado();
+      allow create, update: if autorizado() && request.resource.data.keys().size() <= 20;
     }
   }
 }

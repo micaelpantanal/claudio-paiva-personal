@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /gestao/
+
+Sitemap: https://claudiopaiva.web.app/sitemap.xml

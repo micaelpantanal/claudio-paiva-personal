@@ -9,7 +9,8 @@
 
 export const firebaseConfig = {
   apiKey: "AIzaSyBPxhcOlIgldj_0L06frvhiQBsFTmh86oM",
-  authDomain: "claudiopaiva.firebaseapp.com",
+  // Mesmo domínio do Hosting: o Firebase serve /__/auth/* aqui e evita falhas de login no Safari/iOS e PWA.
+  authDomain: "claudiopaiva.web.app",
   projectId: "claudiopaiva",
   storageBucket: "claudiopaiva.firebasestorage.app",
   messagingSenderId: "919885291007",

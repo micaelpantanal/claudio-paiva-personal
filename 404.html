@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página não encontrada · Claudio Paiva</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#05070a">
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon-48.png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700&family=Teko:wght@600;700&display=swap">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <style>
+    .erro-wrap {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 32px 20px;
+      text-align: center;
+      background:
+        radial-gradient(60% 50% at 50% 0%, rgba(59, 180, 255, 0.14), transparent 65%),
+        var(--bg);
+    }
+    .erro-box {
+      width: min(460px, 100%);
+      display: grid;
+      justify-items: center;
+      gap: 16px;
+      padding: 40px 28px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+    }
+    .erro-logo { width: 150px; height: auto; }
+    .erro-cod {
+      font-family: var(--font-display);
+      font-size: clamp(4.5rem, 16vw, 6.5rem);
+      font-weight: 700;
+      line-height: 0.85;
+      letter-spacing: 0.03em;
+    }
+    .erro-titulo {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .erro-texto { color: var(--muted); max-width: 34ch; margin: 0; }
+    .erro-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main class="erro-wrap">
+    <div class="erro-box cut">
+      <img class="erro-logo" src="/assets/img/logo.png" alt="Claudio Paiva · Personal Trainer" width="936" height="681">
+      <p class="erro-cod chrome">404</p>
+      <h1 class="erro-titulo">Página não encontrada</h1>
+      <p class="erro-texto">O endereço que você acessou não existe ou mudou de lugar.</p>
+      <div class="erro-acoes">
+        <a class="btn btn-primary cut-sm" href="/">Voltar para o site</a>
+        <a class="btn btn-ghost cut-sm" href="/#planos">Ver planos</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
