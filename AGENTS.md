@@ -52,8 +52,10 @@ Depois de mudar JS ou CSS, recarregue sem cache.
 
 ## Site
 
-- O preço de cada plano aparece em 3 lugares no `index.html`: o card (`plan-price`), a mensagem `data-wa` do botão e o `priceRange` do JSON-LD.
-  Mudou preço? Mude também em `gestao/js/store.js` (`PLANOS_PADRAO` e dados de exemplo) e no `README.md`.
+- Mudou o preço de um plano? Ele aparece em vários lugares, mude em todos:
+  - `index.html`: o card (`plan-price`), a mensagem `data-wa` do botão, o `priceRange` do JSON-LD e o preço inicial do quadro "Monte sua mensagem" (`data-quiz-price`).
+  - `assets/js/main.js`: o quadro "Monte sua mensagem" (`atualizarQuiz`), nos textos `preco` (inclusive o "A partir de") e `mensagem`.
+  - `gestao/js/store.js` (`PLANOS_PADRAO` e dados de exemplo) e `README.md`.
 - Número do WhatsApp do site: `assets/js/main.js` (`const WHATSAPP`).
 
 ## Segurança e privacidade (obrigatório)
