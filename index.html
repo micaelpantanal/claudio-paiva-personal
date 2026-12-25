@@ -6,6 +6,7 @@
   <title>Claudio Paiva | Personal Trainer e Consultoria Esportiva · CREF 071118-G/RJ</title>
   <meta name="description" content="Claudio Paiva, Personal Trainer (CREF 071118-G/RJ), atleta de Fisiculturismo Natural e primeiro campeão brasileiro Super Master pela INBA. Acompanhamento presencial e consultoria online com treino 100% personalizado.">
   <meta name="theme-color" content="#05070a">
+  <!-- Se alterar este script inline, atualize o hash sha256 na CSP do firebase.json. -->
   <script>document.documentElement.classList.add('js')</script>
 
   <link rel="canonical" href="https://claudiopaiva.web.app/">
@@ -28,6 +29,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="image" href="assets/img/claudio-palco-frente.jpg" fetchpriority="high">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Teko:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="assets/js/main.js" defer></script>
@@ -96,6 +98,38 @@
           "@type": "Answer",
           "text": "Dinheiro, cartão ou Pix. Os planos de consultoria online são mensais."
         }
+      },
+      {
+        "@type": "Question",
+        "name": "Os planos têm fidelidade ou multa para cancelar?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Não há fidelidade obrigatória nem multa. Os planos de consultoria online são mensais e você renova mês a mês."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Como funciona o início e como recebo meu treino?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Após escolher o plano pelo WhatsApp, você responde uma anamnese sobre sua rotina, objetivos, histórico de treinos e eventuais lesões. Com base nisso, o Claudio monta o treino do zero e libera no aplicativo com vídeos de cada exercício."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Sou iniciante ou tenho alguma lesão. Posso treinar com o Claudio?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sim. O planejamento respeita o seu nível atual, suas limitações e eventuais orientações médicas. O Claudio é formado em Educação Física com especializações em Biomecânica e Fisioterapia Esportiva."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Preciso treinar todos os dias para ter resultado?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Não. A frequência semanal é montada conforme a sua rotina real — seja 2, 3, 4 ou mais dias por semana — para manter a constância e garantir evolução sustentável."
+        }
       }
     ]
   }
@@ -153,6 +187,9 @@
         <a href="#resultados">Resultados</a>
         <a href="#duvidas">Dúvidas</a>
         <a href="#contato">Contato</a>
+        <a class="btn btn-wa btn-sm nav-wa cut-sm" href="https://wa.me/5521970319256" data-wa="Olá, Claudio! Vim pelo site e gostaria de mais informações sobre os seus planos.">
+          <svg class="i" aria-hidden="true"><use href="#i-wa"/></svg> Falar no WhatsApp
+        </a>
       </nav>
       <a class="btn btn-primary btn-sm header-cta cut-sm" href="https://wa.me/5521970319256" data-wa="Olá, Claudio! Vim pelo site e gostaria de mais informações sobre os seus planos.">
         <svg class="i" aria-hidden="true"><use href="#i-wa"/></svg> WhatsApp
@@ -162,6 +199,7 @@
       </button>
     </div>
   </header>
+  <div class="nav-backdrop" data-nav-backdrop aria-hidden="true"></div>
 
   <main id="conteudo">
 
@@ -211,7 +249,7 @@
       <div class="container about-grid">
         <div class="about-media reveal">
           <div class="photo-frame cut">
-            <img class="cut" src="assets/img/claudio-retrato-camisa-preta.jpg" alt="Claudio Paiva sorrindo, de braços cruzados e camisa preta, na academia" width="880" height="1023" loading="lazy">
+            <img class="cut" src="assets/img/claudio-retrato-camisa-preta.jpg" alt="Claudio Paiva sorrindo, de braços cruzados e camisa preta, na academia" width="880" height="1023" loading="lazy" decoding="async">
           </div>
           <div class="cref-card cut-sm">
             <svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>
@@ -248,7 +286,7 @@
       <div class="container trajectory-grid">
         <figure class="trajectory-photo reveal">
           <div class="photo-frame cut">
-            <img class="cut" src="assets/img/claudio-palco-lado.jpg" alt="Claudio Paiva fazendo pose de peitoral lateral no palco" width="920" height="1380" loading="lazy">
+            <img class="cut" src="assets/img/claudio-palco-lado.jpg" alt="Claudio Paiva fazendo pose de peitoral lateral no palco" width="920" height="1380" loading="lazy" decoding="async">
           </div>
         </figure>
 
@@ -389,6 +427,58 @@
             <li><svg class="i" aria-hidden="true"><use href="#i-pix"/></svg> Pix</li>
           </ul>
         </div>
+
+        <div class="quiz-frame cut reveal" data-quiz>
+          <div class="quiz cut">
+            <div class="quiz-form">
+              <p class="kicker">Dúvida sobre qual escolher?</p>
+              <h3 class="quiz-title">Monte sua mensagem em <span class="chrome">10 segundos</span></h3>
+              <p class="quiz-sub">Selecione suas preferências e já abra o WhatsApp com o resumo pronto para o Claudio.</p>
+
+              <fieldset class="quiz-group">
+                <legend>1. Qual é o seu objetivo principal?</legend>
+                <div class="quiz-opts">
+                  <label class="quiz-opt"><input type="radio" name="q-objetivo" value="Hipertrofia" checked><span>Hipertrofia</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-objetivo" value="Emagrecimento"><span>Emagrecimento</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-objetivo" value="Condicionamento físico"><span>Condicionamento</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-objetivo" value="Saúde e qualidade de vida"><span>Saúde e bem-estar</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="quiz-group">
+                <legend>2. Como prefere treinar?</legend>
+                <div class="quiz-opts">
+                  <label class="quiz-opt"><input type="radio" name="q-modalidade" value="online" checked><span>Consultoria online</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-modalidade" value="presencial"><span>Presencial (RJ)</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-modalidade" value="duvida"><span>Quero orientação</span></label>
+                </div>
+              </fieldset>
+
+              <fieldset class="quiz-group" data-quiz-dieta>
+                <legend>3. Quer dieta personalizada junto?</legend>
+                <div class="quiz-opts">
+                  <label class="quiz-opt"><input type="radio" name="q-dieta" value="nao" checked><span>Só treino</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-dieta" value="sim"><span>Treino + dieta</span></label>
+                  <label class="quiz-opt"><input type="radio" name="q-dieta" value="talvez"><span>Quero saber a diferença</span></label>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="quiz-result">
+              <p class="quiz-badge">Sugestão para você</p>
+              <h4 class="quiz-plan" data-quiz-plan>Silver Starter</h4>
+              <p class="quiz-price" data-quiz-price>R$ 140,00/mês</p>
+              <p class="quiz-reason" data-quiz-reason>Treino 100% personalizado no app com vídeos, feedbacks mensais e suporte no WhatsApp.</p>
+              <div class="quiz-msg-box">
+                <span class="quiz-msg-label">Mensagem que será enviada</span>
+                <p class="quiz-preview" data-quiz-preview>Olá, Claudio! Vim pelo site. Meu objetivo é Hipertrofia e tenho interesse na consultoria online (Silver Starter · só treino). Como faço para começar?</p>
+              </div>
+              <a class="btn btn-wa btn-block cut-sm" href="https://wa.me/5521970319256" data-wa="Olá, Claudio! Vim pelo site. Meu objetivo é Hipertrofia e tenho interesse na consultoria online (Silver Starter · só treino). Como faço para começar?" data-quiz-cta>
+                <svg class="i" aria-hidden="true"><use href="#i-wa"/></svg> Enviar no WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -478,11 +568,11 @@
             <div class="ba-frame cut">
               <div class="ba-pair">
                 <div class="ba-img">
-                  <img src="assets/img/resultado-1-antes.jpg" alt="Aluna antes do acompanhamento, vista de lado" width="236" height="442" loading="lazy">
+                  <img src="assets/img/resultado-1-antes.jpg" alt="Aluna antes do acompanhamento, vista de lado" width="236" height="442" loading="lazy" decoding="async">
                   <span class="ba-label">Antes</span>
                 </div>
                 <div class="ba-img">
-                  <img src="assets/img/resultado-1-depois.jpg" alt="Aluna depois do acompanhamento, vista de lado, com mais definição muscular" width="244" height="442" loading="lazy">
+                  <img src="assets/img/resultado-1-depois.jpg" alt="Aluna depois do acompanhamento, vista de lado, com mais definição muscular" width="244" height="442" loading="lazy" decoding="async">
                   <span class="ba-label ba-label--after">Depois</span>
                 </div>
               </div>
@@ -493,11 +583,11 @@
             <div class="ba-frame cut">
               <div class="ba-pair">
                 <div class="ba-img">
-                  <img src="assets/img/resultado-2-antes.jpg" alt="Aluno antes do acompanhamento, de frente" width="237" height="446" loading="lazy">
+                  <img src="assets/img/resultado-2-antes.jpg" alt="Aluno antes do acompanhamento, de frente" width="237" height="446" loading="lazy" decoding="async">
                   <span class="ba-label">Antes</span>
                 </div>
                 <div class="ba-img">
-                  <img src="assets/img/resultado-2-depois.jpg" alt="Aluno depois do acompanhamento, com mais massa muscular" width="244" height="446" loading="lazy">
+                  <img src="assets/img/resultado-2-depois.jpg" alt="Aluno depois do acompanhamento, com mais massa muscular" width="244" height="446" loading="lazy" decoding="async">
                   <span class="ba-label ba-label--after">Depois</span>
                 </div>
               </div>
@@ -539,6 +629,22 @@
             <summary>Quais as formas de pagamento? <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
             <p>Dinheiro, cartão ou Pix. Os planos de consultoria online são mensais.</p>
           </details>
+          <details class="reveal">
+            <summary>Os planos têm fidelidade ou multa para cancelar? <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <p>Não há fidelidade obrigatória nem multa. Os planos de consultoria online são mensais e você renova mês a mês.</p>
+          </details>
+          <details class="reveal">
+            <summary>Como funciona o início e como recebo meu treino? <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <p>Após escolher o plano pelo WhatsApp, você responde uma anamnese sobre sua rotina, objetivos, histórico de treinos e eventuais lesões. Com base nisso, o Claudio monta o treino do zero e libera no aplicativo com vídeos de cada exercício.</p>
+          </details>
+          <details class="reveal">
+            <summary>Sou iniciante ou tenho alguma lesão. Posso treinar com o Claudio? <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <p>Sim. O planejamento respeita o seu nível atual, suas limitações e eventuais orientações médicas. O Claudio é formado em Educação Física com especializações em Biomecânica e Fisioterapia Esportiva.</p>
+          </details>
+          <details class="reveal">
+            <summary>Preciso treinar todos os dias para ter resultado? <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></summary>
+            <p>Não. A frequência semanal é montada conforme a sua rotina real — seja 2, 3, 4 ou mais dias por semana — para manter a constância e garantir evolução sustentável.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -547,7 +653,7 @@
     <section class="section contact" id="contato">
       <div class="container">
         <div class="cta-panel cut reveal">
-          <img class="cta-mark" src="assets/img/logo-mark.png" alt="" width="790" height="435" loading="lazy">
+          <img class="cta-mark" src="assets/img/logo-mark.png" alt="" width="790" height="435" loading="lazy" decoding="async">
           <div class="cta-copy">
             <p class="kicker kicker--light">Contato</p>
             <h2 class="section-title">Seu resultado começa com uma mensagem</h2>
@@ -577,7 +683,7 @@
   <footer class="site-footer">
     <div class="container footer-grid">
       <div class="footer-brand">
-        <img src="assets/img/logo.png" alt="Claudio Paiva · Personal Trainer / Consultoria Esportiva" width="936" height="681" loading="lazy">
+        <img src="assets/img/logo.png" alt="Claudio Paiva · Personal Trainer / Consultoria Esportiva" width="936" height="681" loading="lazy" decoding="async">
       </div>
       <nav class="footer-nav" aria-label="Rodapé">
         <a href="#sobre">Sobre</a>

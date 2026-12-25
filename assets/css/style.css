@@ -186,20 +186,38 @@ strong { color: var(--text); font-weight: 700; }
 .menu-open .menu-toggle span:first-child { top: 22px; transform: rotate(45deg); }
 .menu-open .menu-toggle span:last-child { top: 22px; transform: rotate(-45deg); }
 
+body.menu-locked { overflow: hidden; }
+
+.nav-wa { display: none; }
+/* O botão mantém a própria cor: sem isto, a cor dos links do menu passa por cima. */
+.nav a.nav-wa, .nav a.nav-wa:hover { color: var(--btn-ink); }
+.nav-backdrop {
+  position: fixed; inset: 0; z-index: 45;
+  background: rgba(2, 4, 8, .72);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .25s var(--ease), visibility .25s;
+}
+.nav-backdrop.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+
 @media (max-width: 1180px) {
   .menu-toggle { display: block; }
   .nav {
     position: absolute; top: var(--header-h); left: 0; right: 0;
     flex-direction: column; align-items: stretch; gap: 0;
+    max-height: calc(100dvh - var(--header-h));
+    overflow-y: auto;
     padding: .5rem var(--gutter) 1.5rem;
-    background: rgba(5, 7, 10, .97);
+    background: rgba(5, 7, 10, .98);
     border-bottom: 1px solid var(--line);
     visibility: hidden; opacity: 0; transform: translateY(-8px);
     transition: opacity .25s, transform .25s var(--ease), visibility .25s;
   }
   .menu-open .nav { visibility: visible; opacity: 1; transform: none; }
-  .nav a { padding: 1rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+  .nav a:not(.nav-wa) { padding: 1rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
   .nav a::after { display: none; }
+  .nav-wa { display: inline-flex; margin-top: 1.1rem; width: 100%; }
 }
 @media (max-width: 560px) {
   :root { --header-h: 68px; }
@@ -590,6 +608,141 @@ strong { color: var(--text); font-weight: 700; }
   .plan--featured { transform: none; }
 }
 
+/* ---------- Qualificador rápido (WhatsApp) ---------- */
+.quiz-frame {
+  margin-top: clamp(2.8rem, 6vw, 4.2rem);
+  padding: 1.5px;
+  background: var(--grad-frame);
+  filter: drop-shadow(0 24px 42px rgba(0, 0, 0, .45));
+}
+.quiz {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  gap: clamp(1.6rem, 4vw, 3rem);
+  align-items: start;
+  padding: clamp(1.5rem, 4vw, 2.6rem);
+  background:
+    radial-gradient(90% 90% at 100% 0%, rgba(59, 180, 255, .12), transparent 55%),
+    var(--surface);
+}
+.quiz-form, .quiz-result { min-width: 0; }
+.quiz-form .kicker { justify-content: flex-start; margin-bottom: .6rem; }
+.quiz-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2rem, 4.4vw, 3rem);
+  line-height: .92;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  margin-bottom: .7rem;
+}
+.quiz-title .chrome { white-space: nowrap; }
+.quiz-sub { color: var(--muted); font-size: .96rem; margin-bottom: 1.6rem; }
+
+.quiz-group { border: 0; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
+.quiz-group:last-child { margin-bottom: 0; }
+.quiz-group[hidden] { display: none; }
+.quiz-group legend {
+  padding: 0;
+  margin-bottom: .6rem;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ice);
+}
+.quiz-opts { display: flex; flex-wrap: wrap; gap: .55rem; }
+.quiz-opt { position: relative; cursor: pointer; }
+.quiz-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.quiz-opt span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: .45rem .95rem;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 700;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.quiz-opt:hover span { border-color: var(--blue); color: var(--text); }
+.quiz-opt input:checked + span {
+  border-color: var(--blue);
+  background: rgba(59, 180, 255, .16);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(59, 180, 255, .35);
+}
+.quiz-opt input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.quiz-result {
+  --quiz-accent: var(--blue);
+  display: grid;
+  gap: .85rem;
+  padding: clamp(1.25rem, 3vw, 1.8rem);
+  background: var(--bg-2);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--quiz-accent);
+}
+.quiz-result[data-tone="silver"] { --quiz-accent: #c9d1db; }
+.quiz-result[data-tone="gold"] { --quiz-accent: #e7b552; }
+.quiz-result[data-tone="blue"] { --quiz-accent: var(--blue); }
+
+.quiz-badge {
+  margin: 0;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--quiz-accent);
+}
+.quiz-plan {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  line-height: .95;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.quiz-price {
+  margin: -.35rem 0 0;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--quiz-accent);
+}
+.quiz-reason { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.quiz-msg-box {
+  padding: .85rem 1rem;
+  background: #0b2418;
+  border: 1px solid rgba(37, 211, 102, .25);
+  border-radius: 10px 10px 10px 2px;
+}
+.quiz-msg-label {
+  display: block;
+  margin-bottom: .35rem;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--wa);
+}
+.quiz-preview {
+  margin: 0;
+  color: #dff7e8;
+  font-size: .86rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.quiz-result .btn { padding-inline: .5rem; gap: .5rem; text-align: center; }
+
+@media (max-width: 920px) {
+  .quiz { grid-template-columns: 1fr; }
+  /* O botão flutuante sai da frente enquanto o "Enviar no WhatsApp" do quadro está na tela. */
+  .wa-float.is-away { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
 /* ---------- Consultoria online ---------- */
 .online { background: var(--bg-2); border-block: 1px solid var(--line); overflow: hidden; }
 
@@ -676,7 +829,9 @@ strong { color: var(--text); font-weight: 700; }
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 1.35rem 0;
   font-weight: 700; font-size: 1.08rem; cursor: pointer; list-style: none;
+  transition: color .2s;
 }
+.faq-list summary:hover { color: var(--ice); }
 .faq-list summary::-webkit-details-marker { display: none; }
 .faq-list summary .i { color: var(--blue); width: 22px; height: 22px; transition: transform .3s var(--ease); }
 .faq-list details[open] summary .i { transform: rotate(45deg); }
@@ -743,7 +898,7 @@ strong { color: var(--text); font-weight: 700; }
   background: var(--wa); color: #fff;
   text-decoration: none;
   box-shadow: 0 10px 30px rgba(37, 211, 102, .35), 0 4px 12px rgba(0, 0, 0, .4);
-  transition: transform .25s var(--ease);
+  transition: transform .25s var(--ease), opacity .2s, visibility .2s;
 }
 .wa-float svg { width: 30px; height: 30px; }
 .wa-float::before {
